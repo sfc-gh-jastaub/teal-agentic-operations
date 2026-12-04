@@ -38,7 +38,9 @@ Optional live moments, all real Snowflake AI:
   business's semantic view (about 13–16 s), with **Show SQL**.
 - **Redraft live** on any example message: a fresh Cortex `AI_COMPLETE` draft for that real
   cohort member (about 5 s).
-- **Under the hood** (sidebar): names every Snowflake object behind the screen.
+- **Under the hood** (sidebar, under Platform): an animated data flow from business and weather data
+  through landing tables, processed data and rules to the semantic view, Cortex Agent, ML forecast
+  and `AI_COMPLETE`, then campaign activation, the React app and email. Every box names its object.
 
 The sidebar follows the story: **Operations Dashboard**, **Agentic Campaign Hub**, the haze item
 (Haze Outreach / Haze Car Care / Haze Stock-up, the one you investigate) and the flood item

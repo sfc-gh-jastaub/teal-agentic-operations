@@ -2,7 +2,6 @@
 
 import { ThemeToggle } from '@/components/theme-toggle';
 import { SampleRibbon } from '@/components/sample-ribbon';
-import { UnderTheHood } from '@/components/under-the-hood';
 import { Avatar, BUSINESS_ICON, TealMark } from '@/components/ui-bits';
 import { useToast } from '@/components/toast';
 import { campaignsKey, postJson, useBundle, useCampaigns } from '@/lib/hooks';
@@ -69,7 +68,6 @@ function Sidebar({
   const pathname = usePathname();
   const { data: bundle } = useBundle(industry);
   const { data: campaigns } = useCampaigns(industry);
-  const [hood, setHood] = useState(false);
   const awaiting = campaigns?.filter((c) => c.status === 'AWAITING_APPROVAL').length ?? 0;
   const persona = bundle?.persona;
   const BizIcon = BUSINESS_ICON[industry];
@@ -79,7 +77,7 @@ function Sidebar({
   const floodId = bundle?.stack.floodCampaignId ?? `${industry.slice(0, 3).toUpperCase()}-FLOOD`;
   const floodAwaiting = campaigns?.some((c) => c.campaignId === floodId && c.status === 'AWAITING_APPROVAL');
 
-  const items: { href: string; label: string; icon: LucideIcon; active: boolean; badge?: number; tag?: string }[] = [
+  const items: NavItem[] = [
     { href: base, label: 'Operations Dashboard', icon: LayoutDashboard, active: pathname === base },
     {
       href: `${base}/hub`,
@@ -102,6 +100,9 @@ function Sidebar({
       active: pathname.startsWith(`${base}/review`),
       tag: floodAwaiting ? 'Agent' : undefined,
     },
+  ];
+  const platform: NavItem[] = [
+    { href: `${base}/under-the-hood`, label: 'Under the hood', icon: Cpu, active: pathname.startsWith(`${base}/under-the-hood`) },
   ];
 
   return (
@@ -143,55 +144,17 @@ function Sidebar({
       </div>
 
       <nav className={cn('mt-6 flex flex-col gap-1 px-3')} aria-label="Main">
-        {!collapsed && (
-          <div className="mb-1 px-3 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink-muted/80">Today</div>
-        )}
+        {!collapsed && <NavHeading>Today</NavHeading>}
         {items.map((it) => (
-          <Link
-            key={it.href}
-            href={it.href}
-            title={collapsed ? it.label : undefined}
-            className={cn(
-              'relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] text-ink-foreground/80 transition hover:bg-white/[0.07] hover:text-white',
-              it.active && 'bg-white/[0.11] font-medium text-white',
-              collapsed && 'justify-center px-0',
-            )}
-          >
-            {it.active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-brand" />}
-            <it.icon className="h-[18px] w-[18px] shrink-0" />
-            {!collapsed && <span className="min-w-0 flex-1 truncate">{it.label}</span>}
-            {!collapsed && it.tag && (
-              <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                {it.tag}
-              </span>
-            )}
-            {it.badge ? (
-              <span
-                className={cn(
-                  'grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-ink',
-                  collapsed && 'absolute right-2 top-1',
-                )}
-              >
-                {it.badge}
-              </span>
-            ) : null}
-          </Link>
+          <NavLink key={it.href} it={it} collapsed={collapsed} />
+        ))}
+        {!collapsed ? <NavHeading className="mt-4">Platform</NavHeading> : <div className="mx-3 my-2 h-px bg-white/10" />}
+        {platform.map((it) => (
+          <NavLink key={it.href} it={it} collapsed={collapsed} />
         ))}
       </nav>
 
       <div className="mt-auto flex flex-col gap-3 px-4 pb-5">
-        <button
-          type="button"
-          onClick={() => setHood(true)}
-          title={collapsed ? 'Under the hood' : undefined}
-          className={cn(
-            'flex items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] text-ink-muted ring-1 ring-white/10 transition hover:bg-white/[0.07] hover:text-white',
-            collapsed && 'justify-center px-0',
-          )}
-        >
-          <Cpu className="h-3.5 w-3.5 text-ai-bright" />
-          {!collapsed && 'Under the hood'}
-        </button>
         {!collapsed && <ResetDemo industry={industry} />}
         <div className={cn('flex items-center gap-1', collapsed ? 'flex-col' : 'justify-between')}>
           <span
@@ -213,8 +176,53 @@ function Sidebar({
           </div>
         </div>
       </div>
-      {bundle && <UnderTheHood open={hood} onOpenChange={setHood} bundle={bundle} />}
     </aside>
+  );
+}
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  badge?: number;
+  tag?: string;
+}
+
+function NavHeading({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('mb-1 px-3 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink-muted/80', className)}>{children}</div>;
+}
+
+function NavLink({ it, collapsed }: { it: NavItem; collapsed: boolean }) {
+  return (
+    <Link
+      href={it.href}
+      title={collapsed ? it.label : undefined}
+      className={cn(
+        'relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] text-ink-foreground/80 transition hover:bg-white/[0.07] hover:text-white',
+        it.active && 'bg-white/[0.11] font-medium text-white',
+        collapsed && 'justify-center px-0',
+      )}
+    >
+      {it.active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-brand" />}
+      <it.icon className="h-[18px] w-[18px] shrink-0" />
+      {!collapsed && <span className="min-w-0 flex-1 truncate">{it.label}</span>}
+      {!collapsed && it.tag && (
+        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+          {it.tag}
+        </span>
+      )}
+      {it.badge ? (
+        <span
+          className={cn(
+            'grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-ink',
+            collapsed && 'absolute right-2 top-1',
+          )}
+        >
+          {it.badge}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 

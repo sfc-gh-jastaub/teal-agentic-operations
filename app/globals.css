@@ -277,6 +277,15 @@
 @utility animate-glow {
   animation: glow 2.2s ease-in-out infinite;
 }
+/* Under the hood: dashes march along every edge of the data flow, all the time. */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@utility animate-flow {
+  animation: flow-dash 1.1s linear infinite;
+}
 @utility animate-shimmer {
   background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--ai-bright) 22%, transparent) 50%, transparent 100%);
   background-size: 200% 100%;
@@ -287,7 +296,11 @@
   .animate-grow-x,
   .animate-pulse-ring,
   .animate-glow,
-  .animate-shimmer {
+  .animate-shimmer,
+  .animate-flow {
     animation: none;
+  }
+  .flow-particles {
+    display: none;
   }
 }

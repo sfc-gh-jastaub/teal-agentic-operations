@@ -101,10 +101,12 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Show the full trace").click()
     page.get_by_text("submit_for_approval()").wait_for(timeout=20000)
 
-    page.get_by_role("button", name="Under the hood").click()
-    page.get_by_text("Risk model · Snowflake Model Registry").wait_for(timeout=10000)
+    page.get_by_role("link", name="Under the hood").click()
+    page.get_by_text("Data flow").first.wait_for(timeout=20000)
+    page.get_by_text("Campaign activation").first.wait_for(timeout=20000)
     shot(page, "08-under-the-hood", "10-under-the-hood")
-    page.keyboard.press("Escape")
+    page.locator(f'nav a[href$="/{INDUSTRY}/review/{FLOOD_ID}/"]').click()
+    page.get_by_text("score_exposure()").wait_for(timeout=20000)
 
     page.get_by_role("button", name="Approve", exact=True).click()
     page.get_by_text("Both of today").wait_for(timeout=20000)
