@@ -28,5 +28,6 @@ if (!existsSync(`${built}/index.html`)) throw new Error(`next build did not writ
 rmSync('docs/try', { recursive: true, force: true });
 cpSync(built, 'docs/try', { recursive: true });
 rmSync(built, { recursive: true, force: true });
-writeFileSync('docs/try/.nojekyll', '');
+// Pages runs Jekyll on the published folder (docs/) unless its root has .nojekyll; Jekyll drops _next/.
+writeFileSync('docs/.nojekyll', '');
 console.log(`Static sample written to docs/try/ (base path ${basePath}, data captured ${meta.capturedAt})`);
