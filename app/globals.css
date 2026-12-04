@@ -1,0 +1,293 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* dark: utilities follow the .dark class set by components/theme-provider.tsx */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * THEME: "harbour control room in daylight".
+ * Porcelain canvas, deep ink-teal glass chrome, one teal accent, Snowflake blue reserved for AI.
+ * Status colours (risk amber, critical, success) are used only for meaning.
+ */
+
+@layer base {
+  :root {
+    --brand: #14b8a6;
+    --ink: #052a30;
+    --ink-2: #0a3a42;
+    --ink-3: #0f4b54;
+    --ink-foreground: #e6f4f3;
+    --ink-muted: #9cc3c2;
+
+    --background: #eef3f4;
+    --foreground: #0b1d22;
+    --card: #ffffff;
+    --card-foreground: #0b1d22;
+    --popover: #ffffff;
+    --popover-foreground: #0b1d22;
+
+    --primary: #0b7a75;
+    --primary-foreground: #ffffff;
+    --secondary: #e7eef0;
+    --secondary-foreground: #0b1d22;
+    --muted: #f3f7f8;
+    --muted-foreground: #52666d;
+    --accent: #e3f4f2;
+    --accent-foreground: #0a4f4b;
+    --destructive: #c8312b;
+    --destructive-foreground: #ffffff;
+    --border: #dbe5e8;
+    --input: #cfdce0;
+    --ring: #0b7a75;
+    --radius: 0.75rem;
+
+    --success: #047857;
+    --success-soft: #e3f5ee;
+    --warning: #b45309;
+    --warning-soft: #fdf1dc;
+    --critical: #c2410c;
+    --critical-soft: #fde9df;
+    --ai: #0b6fa4;
+    --ai-soft: #e4f3fb;
+    --ai-bright: #29b5e8;
+
+    --chart-1: #0fa39a;
+    --chart-2: #0b4a55;
+    --chart-3: #f59e0b;
+    --chart-4: #38bdf8;
+    --chart-5: #e5484d;
+    --chart-grid: #e6edef;
+    --chart-axis: #6a7f86;
+
+    --shadow-card: 0 1px 2px rgba(5, 42, 48, 0.05), 0 8px 24px -12px rgba(5, 42, 48, 0.12);
+    --shadow-lift: 0 2px 4px rgba(5, 42, 48, 0.06), 0 18px 40px -18px rgba(5, 42, 48, 0.28);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-critical: var(--critical);
+  --color-critical-soft: var(--critical-soft);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-ai-bright: var(--ai-bright);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-brand: var(--brand);
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Archivo Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+}
+
+@layer base {
+  .dark {
+    --ink: #04191d;
+    --ink-2: #072a30;
+    --ink-3: #0b3a42;
+    --background: #061316;
+    --foreground: #e2eef0;
+    --card: #0b1d21;
+    --card-foreground: #e2eef0;
+    --popover: #0e2428;
+    --popover-foreground: #e2eef0;
+    --primary: #2dd4bf;
+    --primary-foreground: #032421;
+    --secondary: #12292e;
+    --secondary-foreground: #e2eef0;
+    --muted: #0e2226;
+    --muted-foreground: #8ea8ae;
+    --accent: #0f3533;
+    --accent-foreground: #a7f0e6;
+    --destructive: #f2685f;
+    --destructive-foreground: #1a0705;
+    --border: #183137;
+    --input: #213d43;
+    --ring: #2dd4bf;
+    --success: #34d399;
+    --success-soft: #0b2e24;
+    --warning: #f5b453;
+    --warning-soft: #33240b;
+    --critical: #fb8a5c;
+    --critical-soft: #36180c;
+    --ai: #5cc8f0;
+    --ai-soft: #0b2a3a;
+    --chart-1: #2dd4bf;
+    --chart-2: #7dd3c8;
+    --chart-grid: #152b30;
+    --chart-axis: #7f9aa0;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+    --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.35), 0 22px 44px -18px rgba(0, 0, 0, 0.75);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    font-size: 15px;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Canvas: a quiet wash so the glass chrome has something to sit on. */
+.app-canvas {
+  background:
+    radial-gradient(1100px 520px at 12% -8%, color-mix(in oklab, var(--brand) 14%, transparent), transparent 70%),
+    radial-gradient(900px 480px at 100% 0%, color-mix(in oklab, var(--ai-bright) 10%, transparent), transparent 70%),
+    var(--background);
+}
+
+/* Ink glass: sidebar, banners, the brief header. */
+.glass-ink {
+  background:
+    linear-gradient(165deg, color-mix(in oklab, var(--ink) 94%, transparent), color-mix(in oklab, var(--ink-2) 90%, transparent));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  color: var(--ink-foreground);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.banner-ink {
+  background:
+    radial-gradient(600px 220px at 92% 0%, color-mix(in oklab, var(--brand) 34%, transparent), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px) 0 0 / 14px 14px,
+    linear-gradient(120deg, var(--ink) 0%, var(--ink-2) 55%, var(--ink-3) 100%);
+  color: var(--ink-foreground);
+}
+
+/* Light glass: the brief panel and floating bars. */
+.glass-light {
+  background: color-mix(in oklab, var(--card) 80%, transparent);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid color-mix(in oklab, var(--card) 60%, var(--border));
+}
+
+.card-surface {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Motion: sections rise in once; bars grow from their baseline. Off under reduced motion. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--brand) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--brand) 18%, transparent);
+  }
+}
+@utility animate-rise {
+  animation: rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@utility animate-grow-x {
+  animation: grow-x 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transform-origin: left;
+}
+@utility animate-pulse-ring {
+  animation: pulse-ring 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@utility animate-glow {
+  animation: glow 2.2s ease-in-out infinite;
+}
+@utility animate-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--ai-bright) 22%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-grow-x,
+  .animate-pulse-ring,
+  .animate-glow,
+  .animate-shimmer {
+    animation: none;
+  }
+}

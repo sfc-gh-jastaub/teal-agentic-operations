@@ -1,0 +1,17 @@
+{
+  "insurance": [
+    "How many high-risk policyholders are in Jurong West for the haze?",
+    "What happens to admissions if the haze lasts 14 days?",
+    "What is our loss ratio by line?"
+  ],
+  "automotive": [
+    "Which sites have the most vehicles at flood risk today?",
+    "What happens if the haze lasts 14 days?",
+    "How is service revenue tracking against budget?"
+  ],
+  "energy": [
+    "Which region has the most stations at haze stock-out risk?",
+    "How many tanker drops are at flood risk today?",
+    "How are store sales tracking against budget?"
+  ]
+}

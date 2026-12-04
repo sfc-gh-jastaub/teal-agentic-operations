@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# Next.js builds (live, and the static sample before it is copied to docs/try/)
+.next/
+.next-try/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local connection settings and logs: never commit
+.env*.local
+.env
+snowflake.log
+*.log
+
+# OS / editor
+.DS_Store
+.snowflake/
