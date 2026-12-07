@@ -1,6 +1,7 @@
 'use client';
 
 import { CountUp } from '@/components/count-up';
+import { CohortWaterfall, ModelInputsPanel } from '@/components/cohort-flow';
 import { DecisionRail, manualRail } from '@/components/decision-rail';
 import { PageError, PageLoading } from '@/components/page-state';
 import { CohortPanel, LeverCards, ScenarioChain } from '@/components/scenario';
@@ -82,16 +83,29 @@ export default function InvestigatePage() {
         <ScenarioChain scenario={scenario} levers={bundle.levers} lever={lever} />
       </section>
 
+      {/* 2×2: Plan | the waterfall it drives; Cohort | the model inputs behind it. Each row reads left to right. */}
       <div className="grid grid-cols-12 items-stretch gap-5">
-        <section className="card-surface col-span-7 p-5 animate-rise" style={{ animationDelay: '160ms' }}>
+        <section className="card-surface col-span-5 p-5 animate-rise" style={{ animationDelay: '160ms' }}>
+          <SectionHeading step="2 · Plan" title={scenario.leverQuestion} sub={scenario.leverHelp} className="mb-3" />
+          <LeverCards scenario={scenario} levers={bundle.levers} lever={lever} onPick={(v) => set(v, segments)} rows />
+        </section>
+
+        <section className="card-surface col-span-7 p-5 animate-rise" style={{ animationDelay: '200ms' }}>
           <SectionHeading
-            step="2 · Plan"
-            title={scenario.leverQuestion}
-            sub={scenario.leverHelp}
+            step="2 + 3 · How the model builds the cohort"
+            title="From the whole book to the campaign cohort"
+            sub="Change the haze duration or tick a risk band, and the cohort follows."
             className="mb-3"
             right={<ModelChip name={bundle.model?.modelName} version={bundle.model?.modelVersion} auc={bundle.model?.holdoutAuc} />}
           />
-          <LeverCards scenario={scenario} levers={bundle.levers} lever={lever} onPick={(v) => set(v, segments)} />
+          <CohortWaterfall
+            industry={industry}
+            scenario={scenario}
+            levers={bundle.levers}
+            lever={lever}
+            segments={segments}
+            model={bundle.model}
+          />
         </section>
 
         <section className="card-surface col-span-5 p-5 animate-rise" style={{ animationDelay: '240ms' }}>
@@ -103,6 +117,23 @@ export default function InvestigatePage() {
             segments={segments}
             onToggle={toggle}
             stacked
+          />
+        </section>
+
+        <section className="card-surface col-span-7 flex flex-col p-5 animate-rise" style={{ animationDelay: '280ms' }}>
+          <SectionHeading
+            step="Inside the model"
+            title="What the model looks at"
+            sub={`How much each of their own inputs moves the score at ${bundle.levers.find((l) => l.scenarioId === scenario.scenarioId && l.leverValue === lever)?.leverLabel ?? lever}, from the model's own Shapley explanations.`}
+            className="mb-3"
+          />
+          <ModelInputsPanel
+            industry={industry}
+            scenario={scenario}
+            levers={bundle.levers}
+            lever={lever}
+            model={bundle.model}
+            drivers={bundle.drivers}
           />
         </section>
       </div>

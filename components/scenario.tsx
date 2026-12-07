@@ -6,6 +6,7 @@
  */
 import { AiChip, NamedIcon } from '@/components/ui-bits';
 import { CountUp } from '@/components/count-up';
+import { MessageCanvas } from '@/components/email-preview';
 import { type CohortSummary, leverValues, optionsAt, summarize } from '@/lib/compute';
 import { postJson } from '@/lib/hooks';
 import { count, money } from '@/lib/money';
@@ -13,7 +14,7 @@ import { SAMPLE } from '@/lib/sample';
 import type { LeverOption, ModelCard, NbaRule, Recipient, Scenario, Segment } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useMutation } from '@tanstack/react-query';
-import { Activity, ArrowRight, Banknote, Check, CloudRain, Mail, MessageSquareText, RefreshCw, Smartphone, Sparkles, Wind, ClipboardList } from 'lucide-react';
+import { Activity, ArrowRight, Banknote, Check, CloudRain, RefreshCw, Sparkles, Wind } from 'lucide-react';
 import { Fragment, useState } from 'react';
 
 /* ---------- Scenario: trigger → effect → cost of doing nothing ---------- */
@@ -104,14 +105,64 @@ export function LeverCards({
   lever,
   onPick,
   readOnly,
+  rows,
 }: {
   scenario: Scenario;
   levers: LeverOption[];
   lever: number;
   onPick?: (v: number) => void;
   readOnly?: boolean;
+  /** Narrow column: one option per row instead of three cards side by side. */
+  rows?: boolean;
 }) {
   const values = leverValues(levers, scenario.scenarioId);
+  if (rows) {
+    return (
+      <div className="flex flex-col gap-2">
+        {values.map((v) => {
+          const high = optionsAt(levers, scenario.scenarioId, v).find((o) => o.segment === 'high')!;
+          const selected = v === lever;
+          const Comp = readOnly ? 'div' : 'button';
+          return (
+            <Comp
+              key={v}
+              type={readOnly ? undefined : 'button'}
+              onClick={readOnly ? undefined : () => onPick?.(v)}
+              aria-pressed={readOnly ? undefined : selected}
+              className={cn(
+                'flex w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-2.5 text-left transition',
+                !readOnly && 'hover:shadow-lift',
+                selected ? 'border-primary shadow-lift ring-2 ring-primary/25' : 'opacity-90',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid h-5 w-5 shrink-0 place-items-center rounded-full border-2',
+                  selected ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
+                )}
+              >
+                {selected && <Check className="h-3 w-3" strokeWidth={3.5} />}
+              </span>
+              <span className="w-[78px] shrink-0">
+                <span className="block font-display text-[18px] font-semibold leading-none">{high.leverLabel}</span>
+                <span className="mt-0.5 block text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-muted-foreground">{high.leverNote}</span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-[15px] font-semibold leading-none tnum">{count(high.units)}</span>
+                <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground">
+                  high-risk {scenario.unitNoun} · {count(high.eventsBefore)} {scenario.eventNoun}
+                </span>
+              </span>
+              <span className="shrink-0 rounded-lg bg-critical-soft/70 px-2.5 py-1 text-right">
+                <span className="block text-[10.5px] font-medium leading-none text-critical">{scenario.valueKind === 'avoid' ? 'Do nothing' : 'Missed'}</span>
+                <span className="block font-display text-[16px] font-bold leading-tight tnum text-critical">{money(high.exposureBefore)}</span>
+              </span>
+            </Comp>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-3 gap-3">
       {values.map((v) => {
@@ -362,8 +413,6 @@ export function NbaLadder({ rules }: { rules: NbaRule[] }) {
 
 /* ---------- Message: one real cohort member per level, drafted by Cortex ---------- */
 
-const CHANNEL_ICON: Record<string, typeof Mail> = { Email: Mail, SMS: MessageSquareText, Push: Smartphone };
-
 type LiveDraft = { subject: string; body: string; model: string; latencyMs: number };
 
 export function MessagePreview({
@@ -407,7 +456,6 @@ export function MessagePreview({
   const d = live[r.level];
   const subject = d?.subject ?? r.subject ?? '';
   const body = d?.body ?? r.body ?? '';
-  const Icon = CHANNEL_ICON[r.channel] ?? ClipboardList;
   const pending = redraft.isPending && redraft.variables === r.level;
 
   return (
@@ -435,21 +483,12 @@ export function MessagePreview({
       </div>
 
       <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-card">
-        <div className="flex items-center gap-3 border-b bg-muted/60 px-4 py-2.5 text-[12.5px] whitespace-nowrap">
-          <Icon className="h-4 w-4 shrink-0 text-primary" />
-          <span className="font-semibold">{r.channel}</span>
-          <span className="hidden text-muted-foreground 2xl:inline">from {scenario.sender}</span>
-          <span className="ml-auto min-w-0 truncate text-muted-foreground">
-            to {r.displayName} · <span className="font-mono">{r.maskedId}</span>
-          </span>
-        </div>
         <div className="border-b bg-muted/30 px-5 py-2 text-[12px] leading-snug text-muted-foreground">
           <span className="font-semibold text-foreground/70">From their record:</span> {r.facts}
         </div>
-        <div className={cn('relative px-5 py-4', pending && 'animate-shimmer')}>
+        <div className={cn('relative', pending && 'animate-shimmer')}>
           <div className={cn('transition-opacity', pending && 'opacity-40')}>
-            <div className="font-display text-[17px] font-semibold leading-snug">{subject}</div>
-            <MessageBody text={body} />
+            <MessageCanvas scenario={scenario} recipient={r} subject={subject} body={body} />
           </div>
         </div>
         <div className="mt-auto flex items-center gap-3 border-t px-4 py-2.5">
@@ -472,24 +511,6 @@ export function MessagePreview({
         </div>
         {redraft.error && <div className="border-t px-4 py-2 text-[12.5px] text-critical">{redraft.error.message}</div>}
       </div>
-    </div>
-  );
-}
-
-function MessageBody({ text }: { text: string }) {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  return (
-    <div className="mt-3 space-y-2 text-[14px] leading-relaxed text-foreground/90">
-      {lines.map((l, i) =>
-        l.startsWith('- ') ? (
-          <div key={i} className="flex gap-2.5 pl-1">
-            <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-            <span>{l.slice(2)}</span>
-          </div>
-        ) : (
-          <p key={i}>{l}</p>
-        ),
-      )}
     </div>
   );
 }

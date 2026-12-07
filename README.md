@@ -92,7 +92,8 @@ They only label history; the app and the agent use the trained models.
 
 ```bash
 for f in sql/01_tables.sql sql/02_content.sql sql/03_logic.sql sql/05_data.sql sql/06_history.sql \
-         sql/07_models.sql sql/08_scoring.sql sql/09_tools.sql sql/10_semantic.sql sql/11_kpis.sql sql/12_agent.sql; do
+         sql/07_models.sql sql/08_scoring.sql sql/09_tools.sql sql/10_semantic.sql sql/11_kpis.sql sql/12_agent.sql \
+         sql/13_drivers.sql sql/14_email.sql; do
   snow sql -c <connection> --enable-templating NONE -f "$f"
 done
 snow sql -c <connection> -q "CALL TEAL_OPS.AI.MORNING_ROUTINE('setup')"   # about 8 minutes
@@ -102,7 +103,10 @@ snow sql -c <connection> -q "CALL TEAL_OPS.AI.MORNING_ROUTINE('setup')"   # abou
 models and agents) and a warehouse named `ADHOC_WH`, or edit the `USE WAREHOUSE` lines.
 
 `07_models.sql` trains and registers the models (about 90 s) and `08_scoring.sql` scores everyone
-(about 2 minutes). To run the routine every day at 06:00 SGT (three agent runs a day):
+(about 2 minutes). `13_drivers.sql` explains what moves each haze score with the models' `EXPLAIN`
+(Shapley values, about 2 minutes); re-run it after retraining. `14_email.sql` makes Approve & Send also
+email you the campaign's L3 example message, laid out as the app previews it: first run its commented
+`CREATE NOTIFICATION INTEGRATION` once with your own verified address. To run the routine every day at 06:00 SGT (three agent runs a day):
 `ALTER TASK TEAL_OPS.AI.MORNING_RUN RESUME;`. Dates are stored as offsets, so the demo always
 reads "today".
 

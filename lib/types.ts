@@ -108,6 +108,8 @@ export interface LeverOption {
   meanP?: number;
   modelName?: string;
   modelVersion?: string;
+  /** When the model scored this population (ISO timestamp). */
+  scoredAt?: string;
 }
 
 /** Next-best-action counts per lever, segment and level, from the model scores. */
@@ -266,6 +268,21 @@ export interface FloodWarning {
   sort: number;
 }
 
+/** One model input at one lever value: its share of the score's movement and which way it pushes. */
+export interface RiskDriver {
+  scenarioId: ScenarioId;
+  lever: number;
+  feature: string;
+  label: string;
+  detail: string;
+  /** Share of the mean |Shapley value| across the reported inputs at this lever (0-1). */
+  share: number;
+  /** Mean Shapley value (log-odds): below zero pulls the average score down, above zero pushes it up. */
+  meanShap: number;
+  direction: 'up' | 'down';
+  sampleN: number;
+}
+
 export interface Bundle {
   persona: Persona;
   kpis: Kpi[];
@@ -276,6 +293,8 @@ export interface Bundle {
   nba: NbaRule[];
   planLevels: PlanLevel[];
   model?: ModelCard;
+  /** What moves each haze score, from the model's Shapley explanations (TEAL_OPS.ML.RISK_DRIVERS). */
+  drivers?: RiskDriver[];
   stack: Stack;
   brief?: Brief;
   briefStats: BriefStat[];

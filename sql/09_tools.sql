@@ -84,28 +84,28 @@ INSERT INTO NBA_POLICY VALUES
  ('insurance','flood','L3','Tow truck on standby','Car registered inside a high-severity hotspot','customers','truck',0.45,6,'Push',
   'Avoid the hotspot roads during the warning window; travel before or after it | If water reaches the car, do not start the engine; call Teal and we tow it | A tow truck is on standby nearby for Teal customers today'),
  ('insurance','flood','X','No message','No contact consent','customers','ban',0,0,NULL,NULL),
- ('automotive','haze','L1','Haze tip + free cabin-filter check at next visit','Everyone in the cohort','customers','wind',0.35,1.5,'Email',
+ ('automotive','haze','L1','Haze tip + free cabin-filter check at next visit','Everyone in the cohort','customers','wind',0.35,1.5,'SMS',
   'Haze tip: set the air-con to recirculate | Free cabin-filter check at the next visit'),
  ('automotive','haze','L2','Discounted PM2.5 cabin filter, book a slot now','Cabin filter 30+ months old','customers','tag',0.70,10,'Email',
   'Haze tip: set the air-con to recirculate | Discounted PM2.5 cabin filter: [Book a slot]'),
  ('automotive','haze','L3','Priority slot with courtesy pick-up','Complained about weak air-con','customers','car',0.82,28,'Email',
   'Haze tip: set the air-con to recirculate | Discounted PM2.5 cabin filter, fitted this week: [Book a slot] | Priority service slot with free courtesy pick-up from home'),
  ('automotive','haze','X','No message','No marketing consent','customers','ban',0,0,NULL,NULL),
- ('automotive','flood','L1','Move basement stock to upper floors','Below level 2 and the site has deck space','vehicles','arrow-up',0.92,35,'Task list',
+ ('automotive','flood','L1','Move basement stock to upper floors','Below level 2 and the site has deck space','vehicles','arrow-up',0.92,35,'SMS',
   'Move the listed vehicles below level 2 up to the top deck by 14:00 | Close the basement ramps at 14:30 and fit flood boards'),
  ('automotive','flood','L2','Move handovers and service bookings','Booking at a hotspot site in the window','bookings','calendar',0,25,'SMS',
   'Your appointment moves out of the flood window, or we deliver to your home tomorrow: [Confirm]'),
  ('automotive','flood','L3','Move stock off site + sandbag service bays','Site has no deck space','vehicles','truck',0.90,110,'Task list',
   'Drive the listed vehicles to the overflow deck at Teal Motors Ubi by 13:30 | Sandbag the service-bay entrances | Confirm with a photo in the app'),
  ('automotive','flood','X','Call instead of message','Customer has no contact consent','customers','phone',0,0,NULL,NULL),
- ('energy','haze','L1','Haze kit at the front of the store','Every station in the cohort','stations','store',0.30,150,'Store plan',
+ ('energy','haze','L1','Haze kit at the front of the store','Every station in the cohort','stations','store',0.30,150,'SMS',
   'Haze kit (N95 masks, eye drops, water) at the front counter by 10:00'),
  ('energy','haze','L2','Move stock over from low-risk stations','Under 3 days of haze stock','stations','repeat',0.70,450,'Store plan',
   'Haze kit at the front counter by 10:00 | Receive masks and eye drops transferred from an East station by 15:00'),
  ('energy','haze','L3','Rush a supplier order + loyalty-app promotion','Busy station (1,800+ visits a day) with under 2.2 days of stock','stations','zap',0.88,1600,'Store plan',
   'Haze kit (N95 masks, eye drops, water) at the front counter by 10:00 | Supplier order of masks expedited to arrive tomorrow 08:00 | Loyalty-app offer to members within 3 km goes out at 11:00'),
  ('energy','haze','X','No action','Already holding 10+ days of haze stock','stations','check',0,0,NULL,NULL),
- ('energy','flood','L1','Bring the delivery forward','Tank below 40%: fill before the rain','deliveries','clock',0.85,380,'Delivery plan',
+ ('energy','flood','L1','Bring the delivery forward','Tank below 40%: fill before the rain','deliveries','clock',0.85,380,'SMS',
   'Tanker drop moved forward to before 13:00 | Keep the forecourt clear for the tanker 15 minutes before'),
  ('energy','flood','L2','Delay the delivery until the warning ends','Enough stock to last the window','deliveries','pause',0.90,120,'Delivery plan',
   'Tanker drop moved to after 21:00, when the warning ends'),
@@ -627,6 +627,7 @@ SELECT u.RUN_ID, u.LEVEL, DECODE(u.LEVEL, 'L3', 1, 'L2', 2, 3) AS SORT, u.ENTITY
   || 'About the recipient: ' || u.FACTS || '. '
   || 'Cover exactly these actions, in this order, each on its own line starting with "- ": ' || REPLACE(n.MESSAGE_ACTIONS, ' | ', '; ') || '. '
   || CASE WHEN n.CHANNEL IN ('SMS', 'Push') THEN 'Keep the body under 55 words. '
+            || IFF(u.ROLE_LABEL ILIKE '%manager%', 'This is an internal text to a site manager: direct, with clear times. ', '')
           WHEN n.CHANNEL IN ('Task list', 'Store plan', 'Delivery plan', 'Site checklist')
             THEN 'This is an internal instruction to a site manager: direct, with clear times, under 90 words. '
           ELSE 'Keep the body under 110 words. ' END
@@ -806,11 +807,11 @@ $$;
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE SEND_CAMPAIGN(RUN_ID VARCHAR, APPROVER VARCHAR)
 RETURNS VARIANT LANGUAGE SQL
-COMMENT = 'Human approval: marks the campaign live and logs the send. Not an agent tool.'
+COMMENT = 'Human approval: marks the campaign live, logs the send and emails the presenter the L3 example. Not an agent tool.'
 EXECUTE AS OWNER
 AS $$
 DECLARE
-  r VARIANT; cid VARCHAR;
+  r VARIANT; cid VARCHAR; mailed BOOLEAN DEFAULT FALSE;
 BEGIN
   r := (SELECT OBJECT_CONSTRUCT(a.*) FROM TEAL_OPS.CORE.AGENT_RUNS a WHERE a.RUN_ID = :RUN_ID);
   IF (r IS NULL OR r:SUMMARY IS NULL) THEN RETURN OBJECT_CONSTRUCT('error', 'Run ' || NVL(:RUN_ID, 'NULL') || ' has no prepared campaign'); END IF;
@@ -846,7 +847,14 @@ BEGIN
   INSERT INTO TEAL_OPS.CORE.SEND_LOG
     SELECT :RUN_ID, :cid, LEVEL, UNITS, :APPROVER, CURRENT_TIMESTAMP() FROM TEAL_OPS.CORE.RUN_ACTIONS WHERE RUN_ID = :RUN_ID AND LEVEL <> 'X';
   UPDATE TEAL_OPS.CORE.AGENT_RUNS SET STATUS = 'sent', FINISHED_AT = NVL(FINISHED_AT, CURRENT_TIMESTAMP()) WHERE RUN_ID = :RUN_ID;
-  RETURN OBJECT_CONSTRUCT('campaign_id', :cid, 'reached', r:SUMMARY:reached, 'status', 'LIVE');
+  -- One real message (the L3 example) goes to the presenter's inbox (14_email.sql). A mail failure never undoes the send.
+  BEGIN
+    CALL TEAL_OPS.AI.EMAIL_EXAMPLE(:RUN_ID, :APPROVER);
+    mailed := (SELECT $1:sent::BOOLEAN FROM TABLE(RESULT_SCAN(LAST_QUERY_ID())));
+  EXCEPTION
+    WHEN OTHER THEN mailed := FALSE;
+  END;
+  RETURN OBJECT_CONSTRUCT('campaign_id', :cid, 'reached', r:SUMMARY:reached, 'status', 'LIVE', 'example_emailed', :mailed);
 END;
 $$;
 

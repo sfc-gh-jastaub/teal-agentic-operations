@@ -126,9 +126,9 @@ export function BriefModal({
             <div className="mt-6 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Signals behind the brief</div>
             <div className="mt-2 grid grid-cols-2 gap-2.5">
               {bundle.signals.map((s) => (
-                <div key={s.sort} className="rounded-lg bg-secondary/70 px-3.5 py-2.5 text-[13.5px] leading-snug">
+                <div key={s.sort} className="rounded-xl border bg-card px-3.5 py-2.5 text-[13.5px] leading-snug shadow-card">
                   <span className="font-semibold text-primary">{s.source}</span>
-                  <span className="text-foreground/80"> · {s.text}</span>
+                  <span className="text-foreground"> · {s.text}</span>
                 </div>
               ))}
             </div>

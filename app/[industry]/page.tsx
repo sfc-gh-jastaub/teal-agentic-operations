@@ -7,7 +7,8 @@ import { SingaporeMap } from '@/components/sg-map';
 import { BannerBadge, PageBanner } from '@/components/shell/banner';
 import { ModelChip, Pill } from '@/components/ui-bits';
 import { useBundle, useCampaigns } from '@/lib/hooks';
-import { demoDateLong, money } from '@/lib/money';
+import { leverValues, optionsAt } from '@/lib/compute';
+import { count, demoDateLong, money } from '@/lib/money';
 import { SAMPLE } from '@/lib/sample';
 import type { Bundle, Campaign, IndustryId, Kpi } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -40,6 +41,8 @@ export default function DashboardPage() {
         subtitle={`${bundle.persona.personaTitle} · Singapore · ${demoDateLong()}`}
         badge={<BannerBadge>{SAMPLE ? 'Sample' : 'Live'}</BannerBadge>}
       />
+
+      <PersonaCard bundle={bundle} />
 
       <BriefStrip bundle={bundle} onOpen={() => setBrief(true)} agentCampaign={agentCampaign} managerCampaign={managerCampaign} />
 
@@ -77,6 +80,61 @@ export default function DashboardPage() {
 
       <BriefModal open={briefOpen} onOpenChange={setBrief} industry={industry} bundle={bundle} agentCampaign={agentCampaign} />
     </div>
+  );
+}
+
+function PersonaCard({ bundle }: { bundle: Bundle }) {
+  const p = bundle.persona;
+  // Population of each scenario's model-scored book (same count at every lever value).
+  const book = (mode: 'investigate' | 'agentic') => {
+    const s = bundle.scenarios.find((x) => x.mode === mode);
+    if (!s) return 0;
+    const v = leverValues(bundle.levers, s.scenarioId)[0];
+    return optionsAt(bundle.levers, s.scenarioId, v).reduce((a, o) => a + o.units, 0);
+  };
+  const haze = book('investigate');
+  const flood = book('agentic');
+  const lead = p.scopeLine.match(/^[\d,]+/)?.[0];
+  const kpi = (id: number) => bundle.kpis[id];
+
+  const { text, chips } =
+    p.industry === 'insurance'
+      ? {
+          text: `${p.firstName} runs ${p.brand} in Singapore. She looks after ${lead ?? count(haze + flood)} policyholders and the cost of their claims, so anything that sends customers to hospital or into a flooded road lands on her numbers.`,
+          chips: [`${lead} policyholders`, `${count(haze)} health · ${count(flood)} motor`, kpi(0) && `${kpi(0).valueText} premium, year to date`],
+        }
+      : p.industry === 'automotive'
+        ? {
+            text: `${p.firstName} runs ${p.brand}' ${p.scopeLine.split(', ').slice(0, 2).join(' and ')}. He looks after ${count(flood)} vehicles on the lots and the service bays, so haze that clogs cabin filters or a flash flood near a yard lands on his numbers.`,
+            chips: [p.scopeLine.split(', ').slice(0, 2).join(' · '), `${count(flood)} vehicles on the lots`, `${count(haze)} service customers`],
+          }
+        : {
+            text: `${p.firstName} runs ${p.brand}'s ${count(haze)} petrol stations and their convenience stores. She keeps pumps flowing and shelves full, so haze that empties the mask shelves or a flood that delays a tanker drop lands on her numbers.`,
+            chips: [`${count(haze)} stations`, kpi(0) && `${kpi(0).valueText} fuel`, `${count(flood)} tanker drops today`],
+          };
+
+  return (
+    <section className="card-surface flex items-center gap-5 px-6 py-4 animate-rise" style={{ animationDelay: '40ms' }} aria-label={`About ${p.personaName}`}>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent font-display text-[15px] font-semibold text-primary">
+        {p.initials}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h2 className="font-display text-[16px] font-semibold">Meet {p.personaName}</h2>
+          <span className="text-[13px] text-muted-foreground">
+            {p.personaTitle} · Teal Enterprises, {p.business}
+          </span>
+        </div>
+        <p className="mt-1 max-w-[860px] text-[13.5px] leading-relaxed text-foreground/85">{text}</p>
+      </div>
+      <div className="flex shrink-0 flex-col items-stretch gap-1.5">
+        {chips.filter(Boolean).map((c) => (
+          <span key={String(c)} className="rounded-full bg-secondary px-3 py-1 text-center text-[12px] font-semibold tnum text-foreground/80">
+            {c}
+          </span>
+        ))}
+      </div>
+    </section>
   );
 }
 
