@@ -7,7 +7,7 @@ import { SingaporeMap } from '@/components/sg-map';
 import { BannerBadge, PageBanner } from '@/components/shell/banner';
 import { ModelChip, Pill } from '@/components/ui-bits';
 import { useBundle, useCampaigns } from '@/lib/hooks';
-import { leverValues, optionsAt } from '@/lib/compute';
+import { briefPoints, leverValues, optionsAt } from '@/lib/compute';
 import { count, demoDateLong, money } from '@/lib/money';
 import { SAMPLE } from '@/lib/sample';
 import type { Bundle, Campaign, IndustryId, Kpi } from '@/lib/types';
@@ -177,7 +177,7 @@ function BriefStrip({
               : 'all decisions made today'}
           </span>
         </div>
-        <div className="mt-0.5 truncate text-[13px] text-muted-foreground">{bundle.brief?.narrative}</div>
+        <div className="mt-0.5 truncate text-[13px] text-muted-foreground">{briefPoints(bundle.brief?.narrative).join(' · ')}</div>
       </div>
       <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-[13.5px] font-semibold text-white transition group-hover:bg-ink-3">
         Open brief <ChevronRight className="h-4 w-4" />

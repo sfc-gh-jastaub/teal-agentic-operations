@@ -1,5 +1,6 @@
 'use client';
 
+import { briefPoints } from '@/lib/compute';
 import { AiChip, Pill } from '@/components/ui-bits';
 import type { AgentEvent } from '@/lib/agent-stream';
 import SUGGESTIONS_JSON from '@/lib/ask-suggestions.json';
@@ -61,9 +62,18 @@ export function BriefModal({
             <h2 className="font-display text-[28px] font-semibold leading-tight">
               Good morning, {p.firstName}. {pending === 2 ? 'Two things need you today.' : 'One thing still needs you.'}
             </h2>
-            <p className="mt-2.5 max-w-[860px] text-[15.5px] leading-relaxed text-foreground/85">
-              {bundle.brief?.narrative ?? 'The brief is being written.'}
-            </p>
+            {bundle.brief?.narrative ? (
+              <ul className="mt-3 flex max-w-[860px] flex-col gap-2">
+                {briefPoints(bundle.brief.narrative).map((t) => (
+                  <li key={t} className="flex gap-2.5 text-[15.5px] leading-snug text-foreground/90">
+                    <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2.5 text-[15.5px] text-muted-foreground">The brief is being written.</p>
+            )}
             <div className="mt-2">
               <AiChip model={bundle.brief?.model} label="Written by Cortex AI_COMPLETE" />
             </div>

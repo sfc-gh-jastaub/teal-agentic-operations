@@ -71,16 +71,16 @@ CROSS JOIN po
 CROSS JOIN hp
 CROSS JOIN fl;
 
--- Prompt for the morning brief narrative (3 sentences), one row per business.
+-- Prompt for the morning brief: three short bullet points, one row per business.
 CREATE OR REPLACE VIEW BRIEF_PROMPTS_V AS
 SELECT p.INDUSTRY,
   'You are the overnight analyst for ' || p.PERSONA_NAME || ', ' || p.PERSONA_TITLE || ' at ' || p.BRAND
   || ' in Singapore (' || p.SCOPE_LINE || '). '
-  || 'Write the opening paragraph of today''s morning brief: exactly 3 sentences and at most 75 words, in plain English '
-  || 'for a busy executive. No greeting, no headings, no bullets, no markdown. '
-  || 'Sentence 1: how the business is doing, citing two of the numbers below. '
-  || 'Sentence 2: the haze risk and why it needs their judgement today. '
-  || 'Sentence 3: the flash-flood plan the agent has already prepared, which only needs their approval. '
+  || 'Write the top of today''s morning brief as exactly 3 bullet points for a busy executive: one per line, each '
+  || 'starting with "- ", each under 22 words, plain English, no greeting, no headings, no other markdown. '
+  || 'Bullet 1: how the business is doing, citing two of the numbers below. '
+  || 'Bullet 2: the haze risk and why it needs their judgement today. '
+  || 'Bullet 3: the flash-flood plan the agent has already prepared, which only needs their approval. '
   || 'Use S$ and British spelling. Use only the facts given here. '
   || 'KPIs: ' || k.T || '. Overnight numbers: ' || bs.T || '. Signals: ' || sg.T || ' Decisions: ' || sc.T AS PROMPT
 FROM PERSONAS p

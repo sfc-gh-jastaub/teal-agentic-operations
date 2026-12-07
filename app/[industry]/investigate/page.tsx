@@ -18,6 +18,13 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 
+/** Forecast tile title, in each business's terms. */
+const FORECAST_TITLE: Record<IndustryId, string> = {
+  insurance: 'Singapore Air Quality Forecast & Expected Hospital Admissions',
+  automotive: 'Singapore Air Quality Forecast & Expected Service Jobs',
+  energy: 'Singapore Air Quality Forecast & Expected Stock-Out Days',
+};
+
 /** Exposure tile title, in each business's terms. */
 const EXPOSURE_TITLE: Record<IndustryId, string> = {
   insurance: 'Claims Exposure by Risk Segment',
@@ -25,7 +32,6 @@ const EXPOSURE_TITLE: Record<IndustryId, string> = {
   energy: 'Sales at Stake by Risk Segment',
 };
 
-const titleCase = (s: string) => s.replace(/(^|[\s-])\w/g, (c) => c.toUpperCase());
 
 export default function InvestigatePage() {
   const { industry } = useParams<{ industry: IndustryId }>();
@@ -104,7 +110,7 @@ export default function InvestigatePage() {
         <section className="card-surface col-span-7 flex flex-col p-4 animate-rise" style={{ animationDelay: '160ms' }}>
           <SectionHeading
             step="2 · Plan"
-            title={`PSI Forecast & Expected ${titleCase(scenario.eventNoun)}`}
+            title={FORECAST_TITLE[industry]}
             className="mb-2"
             right={
               peak && (

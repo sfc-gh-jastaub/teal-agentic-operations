@@ -120,3 +120,11 @@ export function summaryOfRun(s: {
 export function pct(p: number): string {
   return p < 0.1 ? `${(p * 100).toFixed(2)}%` : `${Math.round(p * 100)}%`;
 }
+
+/** The morning brief as bullet points: "- " lines from the prompt, or sentences for an older paragraph brief. */
+export function briefPoints(narrative?: string): string[] {
+  if (!narrative) return [];
+  const lines = narrative.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.some((l) => l.startsWith('- '))) return lines.map((l) => l.replace(/^-\s+/, ''));
+  return narrative.split(/(?<=[.!?])\s+(?=[A-Z])/).map((t) => t.trim()).filter(Boolean);
+}
