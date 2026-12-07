@@ -259,6 +259,16 @@ export interface PsiPoint {
   psi: number;
 }
 
+/** One day of the Plan card's PSI outlook (CORE.PSI_OUTLOOK): most likely value and its low-high range. */
+export interface OutlookPoint {
+  dayOffset: number;
+  psi: number;
+  psiLow: number;
+  psiHigh: number;
+  region: string;
+  source: string;
+}
+
 export interface FloodWarning {
   district: string;
   lat: number;
@@ -301,6 +311,9 @@ export interface Bundle {
   signals: Signal[];
   overnight: LogEntry[];
   psi: PsiPoint[];
+  /** 14-day PSI outlook and the length in days of each past haze, for the Plan card's forecast tile. */
+  outlook?: OutlookPoint[];
+  hazePast?: number[];
   floods: FloodWarning[];
 }
 

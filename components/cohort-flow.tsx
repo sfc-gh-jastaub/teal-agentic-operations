@@ -1,24 +1,21 @@
 'use client';
 
 /**
- * How the risk model turns the whole book into the campaign cohort, for the Investigate page's
- * right-hand column: a waterfall (everyone scored → high / medium / low bands → the bands ticked in
- * Cohort) beside Plan, and, beside Cohort, the inputs that move the score, ranked, from the model's
- * Shapley explanations (TEAL_OPS.ML.RISK_DRIVERS).
+ * The Investigate page's second row: where the cost sits (share of people vs share of the cost, by risk band) and
+ * the inputs that move the score, ranked, from the model's Shapley explanations (TEAL_OPS.ML.RISK_DRIVERS).
  * Every number is from the bundle: PLAN_OPTIONS (model scores × fixed segment cut-offs) and DRIVERS.
  */
-import { CountUp } from '@/components/count-up';
-import { leverValues, optionsAt, pct, summarize } from '@/lib/compute';
+import { leverValues, optionsAt, pct } from '@/lib/compute';
 import { count, money } from '@/lib/money';
 import type { IndustryId, LeverOption, ModelCard, RiskDriver, Scenario, Segment } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Cpu } from 'lucide-react';
 
 /** What the haze model's score means, in the business's words. */
-const MEANING: Record<IndustryId, { population: string; chance: string; short: string }> = {
-  insurance: { population: 'health policyholders', chance: 'chance of a haze-related hospital admission', short: 'chance of admission' },
-  automotive: { population: 'service customers', chance: 'chance of booking a cabin-filter or air-con job', short: 'chance of a booking' },
-  energy: { population: 'stations', chance: 'chance of running out of masks', short: 'chance of a stock-out' },
+const MEANING: Record<IndustryId, { population: string; chance: string; cost: string; costShort: string }> = {
+  insurance: { population: 'health policyholders', chance: 'chance of a haze-related hospital admission', cost: 'expected claims', costShort: 'Claims' },
+  automotive: { population: 'service customers', chance: 'chance of booking a cabin-filter or air-con job', cost: 'service revenue at stake', costShort: 'Revenue' },
+  energy: { population: 'stations', chance: 'chance of running out of masks', cost: 'sales at stake', costShort: 'Sales' },
 };
 
 const COLOR: Record<Segment, string> = {
@@ -27,56 +24,14 @@ const COLOR: Record<Segment, string> = {
   low: 'bg-[var(--chart-axis)]',
 };
 
-function band(o: LeverOption, opts: LeverOption[]): string {
-  const high = opts.find((x) => x.segment === 'high')?.scoreMin ?? 0;
-  const medium = opts.find((x) => x.segment === 'medium')?.scoreMin ?? 0;
-  if (o.segment === 'high') return `≥ ${pct(high)}`;
-  if (o.segment === 'medium') return `${pct(medium)}–${pct(high)}`;
-  return `< ${pct(medium)}`;
-}
-
-function useFlowData(industry: IndustryId, scenario: Scenario, levers: LeverOption[], lever: number, model?: ModelCard | null) {
+function useFlowData(industry: IndustryId, scenario: Scenario, levers: LeverOption[], lever: number) {
   const meaning = MEANING[industry];
   const opts = optionsAt(levers, scenario.scenarioId, lever);
   const total = opts.reduce((a, o) => a + o.units, 0);
-  const modelName = model?.modelName?.split('.').at(-1) ?? opts[0]?.modelName?.split('.').at(-1);
-  return { meaning, opts, total, modelName };
+  return { meaning, opts, total };
 }
 
-/** Top right: everyone the model scored → risk bands → the bands ticked in the Cohort card. */
-export function CohortWaterfall({
-  industry,
-  scenario,
-  levers,
-  lever,
-  segments,
-  model,
-}: {
-  industry: IndustryId;
-  scenario: Scenario;
-  levers: LeverOption[];
-  lever: number;
-  segments: Segment[];
-  model?: ModelCard | null;
-}) {
-  const { meaning, opts, total, modelName } = useFlowData(industry, scenario, levers, lever, model);
-  const totalEvents = opts.reduce((a, o) => a + o.eventsBefore, 0);
-  const sel = summarize(levers, scenario.scenarioId, lever, segments);
-  return (
-    <Waterfall
-      opts={opts}
-      total={total}
-      totalEvents={totalEvents}
-      segments={segments}
-      sel={sel}
-      scenario={scenario}
-      meaning={meaning}
-      modelName={modelName}
-    />
-  );
-}
-
-/** Bottom right: the inputs that move the score, and the model behind it. */
+/** The inputs that move the score, and the model behind it. */
 export function ModelInputsPanel({
   industry,
   scenario,
@@ -92,7 +47,7 @@ export function ModelInputsPanel({
   model?: ModelCard | null;
   drivers?: RiskDriver[];
 }) {
-  const { meaning, opts, total, modelName } = useFlowData(industry, scenario, levers, lever, model);
+  const { meaning, opts, total } = useFlowData(industry, scenario, levers, lever);
   const scoredAt = opts[0]?.scoredAt
     ? new Date(opts[0].scoredAt).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Singapore' })
     : undefined;
@@ -102,157 +57,108 @@ export function ModelInputsPanel({
       <p className="mt-auto flex items-start gap-2 rounded-lg bg-muted/60 px-3.5 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
         <Cpu className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
         <span>
-          <span className="font-semibold text-foreground">{modelName}</span>
-          {model?.modelVersion ? ` ${model.modelVersion}` : ''} · XGBoost in the Snowflake Model Registry
-          {model?.aucHaze ? ` · AUC ${model.aucHaze.toFixed(2)} on held-out haze episodes` : ''}. Scores each of the {count(total)} {meaning.population}{' '}
-          for their {meaning.chance} at {leverValues(levers, scenario.scenarioId).join(', ')} days{scoredAt ? ` (${scoredAt} SGT)` : ''}; input effects come from its
-          EXPLAIN function on {count((drivers ?? [])[0]?.sampleN ?? 0)} of them.
+          Risk model (XGBoost, Snowflake Model Registry) scores all {count(total)} {meaning.population} for their {meaning.chance} at{' '}
+          {leverValues(levers, scenario.scenarioId).join(', ')} days{scoredAt ? `, ${scoredAt} SGT` : ''}.
         </span>
       </p>
     </div>
   );
 }
 
-/* ---------- Everyone → bands → selected, at true scale ---------- */
+/* ---------- Where the cost sits: share of people vs share of the cost, by risk band ---------- */
 
-function Waterfall({
-  opts,
-  total,
-  totalEvents,
-  segments,
-  sel,
+export function CostConcentration({
+  industry,
   scenario,
-  meaning,
-  modelName,
+  levers,
+  lever,
 }: {
-  opts: LeverOption[];
-  total: number;
-  totalEvents: number;
-  segments: Segment[];
-  sel: ReturnType<typeof summarize>;
+  industry: IndustryId;
   scenario: Scenario;
-  meaning: (typeof MEANING)[IndustryId];
-  modelName?: string;
+  levers: LeverOption[];
+  lever: number;
 }) {
-  const byseg = Object.fromEntries(opts.map((o) => [o.segment, o])) as Partial<Record<Segment, LeverOption>>;
-  const h = byseg.high?.units ?? 0;
-  const m = byseg.medium?.units ?? 0;
-  const share = (n: number) => (total ? (n / total) * 100 : 0);
-  // Descending waterfall: high is the top slice of the total, then medium, then low from the floor.
-  const floating: { o: LeverOption; bottom: number }[] = [
-    byseg.high && { o: byseg.high, bottom: share(total - h) },
-    byseg.medium && { o: byseg.medium, bottom: share(total - h - m) },
-    byseg.low && { o: byseg.low, bottom: 0 },
-  ].filter((x): x is { o: LeverOption; bottom: number } => Boolean(x));
-  const picked = opts.filter((o) => segments.includes(o.segment));
-
+  const { meaning, opts, total } = useFlowData(industry, scenario, levers, lever);
+  const cost = opts.reduce((a, o) => a + o.exposureBefore, 0);
+  const events = opts.reduce((a, o) => a + o.eventsBefore, 0);
+  // Average score across the book, weighted by band size (events are not always one per person, e.g. stock-out days).
+  const meanP = total ? opts.reduce((a, o) => a + (o.meanP ?? 0) * o.units, 0) / total : 0;
+  const high = opts.find((o) => o.segment === 'high');
+  const share = (n: number, of: number) => (of ? n / of : 0);
+  const pctText = (v: number) => `${Math.round(v * 100)}%`;
+  const bars = [
+    { label: 'People', value: (o: LeverOption) => share(o.units, total) },
+    { label: meaning.costShort, value: (o: LeverOption) => share(o.exposureBefore, cost) },
+  ];
   return (
-    <div>
-      <div className="relative grid h-[230px] grid-cols-5 pt-8">
-        <Column level={100}>
-          <Bar bottom={0} height={100} className="bg-primary/80" />
-          <Label at={100} value={total} />
-        </Column>
-        {floating.map(({ o, bottom }) => {
-          const on = segments.includes(o.segment);
-          return (
-            <Column key={o.segment} level={bottom + share(o.units)} connect>
-              <Bar bottom={bottom} height={share(o.units)} className={cn(COLOR[o.segment], !on && 'opacity-25')} dashed={!on} />
-              <Label at={bottom + share(o.units)} value={o.units} muted={!on} />
-            </Column>
-          );
-        })}
-        <Column level={share(sel.units)}>
-          <div
-            className="absolute bottom-0 left-[28%] flex w-[44%] flex-col-reverse overflow-hidden rounded-t-md ring-2 ring-foreground/70 transition-[height] duration-500"
-            style={{ height: `max(3px, ${share(sel.units)}%)` }}
-          >
-            {[...picked].reverse().map((o) => (
-              <div key={o.segment} className={cn('w-full transition-[height] duration-500', COLOR[o.segment])} style={{ height: `${sel.units ? (o.units / sel.units) * 100 : 0}%` }} />
-            ))}
-          </div>
-          <Label at={share(sel.units)} value={sel.units} strong />
-        </Column>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 border-t border-border" />
-      </div>
-
-      <div className="mt-2 grid grid-cols-5 gap-1 text-center">
-        <Caption title={`All ${meaning.population}`} lines={[`scored by ${modelName ?? 'the model'}`, `${count(totalEvents)} expected ${scenario.eventNoun}`]} />
-        {floating.map(({ o }) => (
-          <Caption
-            key={o.segment}
-            title={o.segmentLabel}
-            tone={o.segment}
-            muted={!segments.includes(o.segment)}
-            lines={[`${band(o, opts)} ${meaning.short}`, `${count(o.eventsBefore)} expected ${scenario.eventNoun}`]}
-          />
-        ))}
-        <Caption
-          title="Selected cohort"
-          strong
-          lines={[`${count(sel.eventsBefore)} expected ${scenario.eventNoun}`, `${money(sel.before)} ${scenario.valueKind === 'avoid' ? 'at stake' : 'to win'}`]}
-        />
-      </div>
-    </div>
-  );
-}
-
-function Column({ children, level, connect }: { children: React.ReactNode; level: number; connect?: boolean }) {
-  return (
-    <div className="relative">
-      {/* Dashed step from the previous bar's edge into this one, at this bar's top. */}
-      {connect && (
-        <span
-          aria-hidden="true"
-          className="absolute left-[-28%] w-[56%] border-t border-dashed border-muted-foreground/45 transition-[bottom] duration-500"
-          style={{ bottom: `${level}%` }}
-        />
-      )}
-      {children}
-    </div>
-  );
-}
-
-function Bar({ bottom, height, className, dashed }: { bottom: number; height: number; className: string; dashed?: boolean }) {
-  return (
-    <div
-      className={cn(
-        'absolute left-[28%] w-[44%] rounded-[3px] transition-[bottom,height,opacity] duration-500',
-        dashed && 'outline outline-1 outline-dashed outline-muted-foreground/50',
-        className,
-      )}
-      style={{ bottom: `${bottom}%`, height: `max(3px, ${height}%)` }}
-    />
-  );
-}
-
-function Label({ at, value, muted, strong }: { at: number; value: number; muted?: boolean; strong?: boolean }) {
-  return (
-    <span
-      className={cn(
-        'absolute inset-x-0 text-center font-display font-semibold tnum transition-[bottom] duration-500',
-        strong ? 'text-[17px] text-foreground' : 'text-[14px]',
-        muted ? 'text-muted-foreground' : 'text-foreground',
-      )}
-      style={{ bottom: `calc(${at}% + 5px)` }}
-    >
-      <CountUp value={value} format={count} duration={500} />
-    </span>
-  );
-}
-
-function Caption({ title, lines, tone, muted, strong }: { title: string; lines: string[]; tone?: Segment; muted?: boolean; strong?: boolean }) {
-  return (
-    <div className={cn('min-w-0 px-0.5', muted && 'opacity-55')}>
-      <div className={cn('flex items-center justify-center gap-1.5 text-[12.5px] font-semibold leading-tight', strong && 'text-foreground')}>
-        {tone && <span className={cn('h-2 w-2 shrink-0 rounded-sm', COLOR[tone])} />}
-        {title}
-      </div>
-      {lines.map((l) => (
-        <div key={l} className="mt-0.5 text-[11.5px] leading-snug text-muted-foreground">
-          {l}
+    <div className="flex flex-col gap-3">
+      {high && (
+        <div className="flex items-baseline gap-5">
+          <span className="text-[11.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">High risk</span>
+          <span>
+            <span className="font-display text-[22px] font-bold tnum text-critical">{pctText(share(high.units, total))}</span>{' '}
+            <span className="text-[12.5px] text-muted-foreground">of {meaning.population}</span>
+          </span>
+          <span>
+            <span className="font-display text-[22px] font-bold tnum text-critical">{pctText(share(high.exposureBefore, cost))}</span>{' '}
+            <span className="text-[12.5px] text-muted-foreground">of {meaning.cost}</span>
+          </span>
         </div>
-      ))}
+      )}
+      <div className="flex flex-col gap-2">
+        {bars.map((b) => (
+          <div key={b.label} className="grid grid-cols-[64px_1fr] items-center gap-3 text-[12.5px]">
+            <span className="font-medium text-muted-foreground">{b.label}</span>
+            <div className="flex h-7 overflow-hidden rounded-md">
+              {opts.map((o) => {
+                const v = b.value(o);
+                return (
+                  <div
+                    key={o.segment}
+                    className={cn('flex items-center justify-center text-[11.5px] font-semibold text-white transition-[width] duration-500', COLOR[o.segment])}
+                    style={{ width: `${v * 100}%` }}
+                    title={`${o.segmentLabel}: ${pctText(v)}`}
+                  >
+                    {v >= 0.08 ? pctText(v) : ''}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <table className="w-full text-[12.5px]">
+        <thead>
+          <tr className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+            <th className="py-1 text-left font-semibold">Risk</th>
+            <th className="py-1 pl-3 text-right font-semibold">{scenario.unitNoun}</th>
+            <th className="py-1 pl-3 text-right font-semibold">Avg chance</th>
+            <th className="py-1 pl-3 text-right font-semibold">{scenario.eventNoun}</th>
+            <th className="py-1 pl-3 text-right font-semibold">{meaning.costShort}</th>
+          </tr>
+        </thead>
+        <tbody className="tnum">
+          {opts.map((o) => (
+            <tr key={o.segment} className="border-t">
+              <td className="py-1.5">
+                <span className={cn('mr-2 inline-block h-2 w-2 rounded-sm', COLOR[o.segment])} />
+                {o.segmentLabel}
+              </td>
+              <td className="py-1.5 pl-3 text-right">{count(o.units)}</td>
+              <td className="py-1.5 pl-3 text-right">{o.meanP !== undefined ? pct(o.meanP) : '–'}</td>
+              <td className="py-1.5 pl-3 text-right">{count(o.eventsBefore)}</td>
+              <td className="py-1.5 pl-3 text-right">{money(o.exposureBefore)}</td>
+            </tr>
+          ))}
+          <tr className="border-t font-semibold">
+            <td className="py-1.5">Whole book</td>
+            <td className="py-1.5 pl-3 text-right">{count(total)}</td>
+            <td className="py-1.5 pl-3 text-right">{pct(meanP)}</td>
+            <td className="py-1.5 pl-3 text-right">{count(events)}</td>
+            <td className="py-1.5 pl-3 text-right">{money(cost)}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -270,13 +176,10 @@ function ModelInputs({ scenario, lever, drivers }: { scenario: Scenario; lever: 
   const top = Math.max(...here.map((d) => d.share));
   const total = here.reduce((t, d) => t + d.share, 0);
   return (
-    <ul className="flex flex-col gap-1.5">
+    <ul className="flex flex-col gap-2">
       {here.map((d) => (
-        <li key={d.feature} className="flex items-center gap-3">
-          <div className="w-[48%] min-w-0">
-            <div className="text-[12.5px] font-semibold leading-tight">{d.label}</div>
-            <div className="text-[11px] leading-tight text-muted-foreground">{d.detail}</div>
-          </div>
+        <li key={d.feature} className="flex items-center gap-3" title={d.detail}>
+          <div className="w-[44%] min-w-0 truncate text-[12.5px] font-semibold leading-tight">{d.label}</div>
           <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
             <div className="h-full rounded-full bg-primary/75 transition-[width] duration-500" style={{ width: `${(d.share / top) * 100}%` }} />
           </div>

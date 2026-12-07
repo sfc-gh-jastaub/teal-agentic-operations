@@ -70,12 +70,12 @@ CREATE OR REPLACE TABLE NBA_POLICY (
   EFFECT DOUBLE, UNIT_COST DOUBLE, CHANNEL STRING, MESSAGE_ACTIONS STRING)
   COMMENT = 'Next-best-action policy: rule, effect and unit cost per level';
 INSERT INTO NBA_POLICY VALUES
- ('insurance','haze','L1','Free N95 mask pack','Everyone in the cohort','policyholders','shield',0.15,3.2,'SMS',
+ ('insurance','haze','L1','Free N95 mask pack','Best value for everyone else in the cohort','policyholders','shield',0.15,3.2,'SMS',
   'Free N95 mask pack: reply YES for delivery'),
- ('insurance','haze','L2','Reminder to refill asthma medicine','Asthma or COPD, refill due within 30 days','policyholders','pill',0.30,6.2,'Email',
+ ('insurance','haze','L2','Mask pack + early inhaler refill','Asthma or COPD with a refill due, when the refill saves more than masks alone','policyholders','pill',0.30,6.2,'Email',
   'Free N95 mask pack: reply YES for delivery | Inhaler refill is due soon: refill early so you are covered'),
- ('insurance','haze','L3','Proactive GP or teleconsult check','Admitted to hospital during a past haze','policyholders','stethoscope',0.50,36,'Email',
-  'Free N95 mask pack: reply YES for delivery, or collect from any Teal partner pharmacy | Inhaler refill: refill early so you are covered | Free GP or teleconsult check-up this week: [Book a slot]'),
+ ('insurance','haze','L3','Mask pack + GP or teleconsult check','Chance of admission above about 1.4% (2.3% with a refill due): the check saves more than it costs','policyholders','stethoscope',0.50,36,'Email',
+  'Free N95 mask pack: reply YES for delivery, or collect from any Teal partner pharmacy | Free GP or teleconsult check-up this week, including a medication review: [Book a slot]'),
  ('insurance','haze','X','No message','No contact consent','policyholders','ban',0,0,NULL,NULL),
  ('insurance','flood','L1','Safety alert: move to higher ground, avoid flooded roads','Everyone in the cohort','customers','alert',0.20,1.2,'SMS',
   'Flash-flood risk during the warning window: move the car to higher ground and do not drive through water'),
@@ -135,13 +135,23 @@ WITH s AS (
   SELECT e.*, CASE WHEN e.P >= t.HIGH_MIN THEN 'high' WHEN e.P >= t.MEDIUM_MIN THEN 'medium' ELSE 'low' END AS SEGMENT
   FROM TEAL_OPS.ML.ENTITY_SCORES e
   JOIN TEAL_OPS.ML.SEGMENT_THRESHOLDS t ON t.INDUSTRY = e.INDUSTRY AND t.SCENARIO_ID = e.SCENARIO_ID),
+-- Insurance haze packages: effect and price per level, for picking each person's best one below.
+ih AS (
+  SELECT MAX(IFF(LEVEL = 'L1', EFFECT, NULL)) AS E1, MAX(IFF(LEVEL = 'L1', UNIT_COST, NULL)) AS C1,
+         MAX(IFF(LEVEL = 'L2', EFFECT, NULL)) AS E2, MAX(IFF(LEVEL = 'L2', UNIT_COST, NULL)) AS C2,
+         MAX(IFF(LEVEL = 'L3', EFFECT, NULL)) AS E3, MAX(IFF(LEVEL = 'L3', UNIT_COST, NULL)) AS C3
+  FROM NBA_POLICY WHERE INDUSTRY = 'insurance' AND SCENARIO_ID = 'haze'),
 x AS (
   SELECT s.*,
     CASE
+      -- One package per person: the one whose expected saving (claims at stake x its effect) minus its
+      -- price is highest, from their own model score. The refill package needs asthma or COPD with a refill due.
       WHEN s.INDUSTRY = 'insurance' AND s.SCENARIO_ID = 'haze' THEN
         CASE WHEN NOT p.CONTACT_CONSENT THEN 'X'
-             WHEN p.PRIOR_HAZE_ADMISSION THEN 'L3'
-             WHEN (p.ASTHMA OR p.COPD) AND p.REFILL_DUE_DAYS <= 30 THEN 'L2' ELSE 'L1' END
+             WHEN s.EXPOSURE * ih.E3 - ih.C3 >= GREATEST(s.EXPOSURE * ih.E1 - ih.C1,
+                    IFF((p.ASTHMA OR p.COPD) AND p.REFILL_DUE_DAYS <= 30, s.EXPOSURE * ih.E2 - ih.C2, s.EXPOSURE * ih.E1 - ih.C1)) THEN 'L3'
+             WHEN (p.ASTHMA OR p.COPD) AND p.REFILL_DUE_DAYS <= 30 AND s.EXPOSURE * ih.E2 - ih.C2 >= s.EXPOSURE * ih.E1 - ih.C1 THEN 'L2'
+             ELSE 'L1' END
       WHEN s.INDUSTRY = 'insurance' THEN
         CASE WHEN NOT p.CONTACT_CONSENT THEN 'X' WHEN pa.FLOOD_SEVERITY = 2 THEN 'L3' WHEN p.FLOOD_COVER THEN 'L2' ELSE 'L1' END
       WHEN s.INDUSTRY = 'automotive' AND s.SCENARIO_ID = 'haze' THEN
@@ -180,6 +190,7 @@ x AS (
       ELSE IFF(ds.FLOOD_SEVERITY = 2, 1, 0)
     END AS F2
   FROM s
+  CROSS JOIN ih
   LEFT JOIN TEAL_OPS.DATA.INS_POLICYHOLDERS p ON s.INDUSTRY = 'insurance' AND p.POLICYHOLDER_ID = s.ENTITY_ID
   LEFT JOIN TEAL_OPS.DATA.AREAS pa ON pa.AREA = p.AREA
   LEFT JOIN TEAL_OPS.DATA.AUT_CUSTOMERS c ON s.INDUSTRY = 'automotive' AND s.SCENARIO_ID = 'haze' AND c.CUSTOMER_ID = s.ENTITY_ID

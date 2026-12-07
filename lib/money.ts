@@ -42,6 +42,13 @@ export function demoDateShort(): string {
   });
 }
 
+/** Days after the demo's today → "7 Dec". */
+export function dayFromToday(offset: number): string {
+  const d = demoNow();
+  d.setDate(d.getDate() + offset);
+  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
+}
+
 /** "2026-11-21" → "21 Nov". */
 export function dayMonth(iso?: string): string {
   if (!iso) return '—';

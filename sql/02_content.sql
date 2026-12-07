@@ -7,7 +7,7 @@ USE SCHEMA TEAL_OPS.CORE;
 
 TRUNCATE TABLE PERSONAS;
 INSERT INTO PERSONAS VALUES
- ('insurance', 1, 'Insurance', 'Teal Health & Motor', 'Priya Nair', 'Priya', 'Area Manager, Health & Motor Insurance',
+ ('insurance', 1, 'Insurance', 'Teal Insurance', 'Priya Nair', 'Priya', 'Area Manager, Health & Motor Insurance',
   '420,000 health and motor policyholders', 'PN', 'Avoid claims before they happen', 'Haze Outreach',
   'Claims cost vs budget', 'S$ thousands per day, last 90 days', 'Claims cost', 'policyholders'),
  ('automotive', 2, 'Automotive', 'Teal Motors', 'Daniel Lim', 'Daniel', 'Area Manager, Dealerships',
@@ -127,7 +127,7 @@ INSERT INTO SCENARIOS VALUES
   'Health claims spike, at S$6,500 on average per admission.',
   'Cost of doing nothing','avoid','How long will the haze last?','Longer haze moves more people into high risk.',7,
   'policyholders','admissions','High-risk policyholders',
-  'Policyholder','personalised emails and texts','Teal Health',
+  'Policyholder','personalised emails and texts','Teal Insurance',
   'Hospital admissions avoided','Claims avoided','Campaign cost',
   NULL, NULL, NULL, 'Haze Outreach', 'PSI forecast Unhealthy · West and Central'),
  ('insurance','flood','agentic','Flood Warning','Flash-flood warning: agent has prepared a campaign','Flash-flood warning',
@@ -139,7 +139,7 @@ INSERT INTO SCENARIOS VALUES
   'Motor claims spike, with some health claims from injuries.',
   'Cost of doing nothing','avoid','How long will the heavy rain last?','Longer rain floods more roads and catches more drivers.',6,
   'motor customers','claims','Motor customers in or near hotspots',
-  'Policyholder','push and SMS alerts','Teal Motor',
+  'Policyholder','push and SMS alerts','Teal Insurance',
   'Claims avoided','Claims cost avoided','Campaign cost',
   'Picked the high case (6 hours): flash floods rise fast and acting early costs little.',
   'Flood Playbook v2', 50000, 'Flash-flood warning', 'Flash-flood warning · 6 hotspot districts'),

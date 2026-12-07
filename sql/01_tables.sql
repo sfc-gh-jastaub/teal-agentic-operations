@@ -45,6 +45,16 @@ CROSS JOIN (SELECT * FROM VALUES
   ('West', 1, 64, 100), ('Central', 2, 60, 88), ('North', 3, 56, 62),
   ('South', 4, 55, 58), ('East', 5, 50, 45)) r(REGION, SORT, BASE, RISE);
 
+-- Daily PSI outlook for the worst-hit region, today to day 15, with a low-high range. Read by the Plan card's
+-- forecast tile. Illustrative for now: hand-set so the low, most likely and high paths leave Unhealthy (PSI 100)
+-- after about 3, 7 and 14 days, the three planning cases. A Snowflake ML forecast can later write the same columns.
+CREATE OR REPLACE TABLE PSI_OUTLOOK AS
+SELECT DAY_OFFSET, PSI, PSI_LOW, PSI_HIGH, 'West' AS REGION, 'illustrative' AS SOURCE FROM VALUES
+  (0, 150, 138, 160), (1, 164, 142, 182), (2, 168, 125, 195), (3, 160, 100, 198), (4, 150, 84, 196), (5, 137, 74, 190),
+  (6, 120, 67, 182), (7, 100, 62, 172), (8, 88, 59, 160), (9, 80, 57, 148), (10, 74, 56, 136), (11, 69, 55, 124),
+  (12, 66, 54, 114), (13, 63, 53, 106), (14, 60, 52, 100), (15, 58, 51, 94)
+  v(DAY_OFFSET, PSI, PSI_LOW, PSI_HIGH);
+
 -- Flash-flood warning districts (illustrative hotspot list). Shared by every business.
 CREATE OR REPLACE TABLE FLOOD_WARNINGS (
   DISTRICT STRING, LAT FLOAT, LON FLOAT, SEVERITY STRING, WINDOW_TEXT STRING, SORT INT

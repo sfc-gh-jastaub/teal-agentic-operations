@@ -93,6 +93,53 @@ function Connector() {
   );
 }
 
+/**
+ * Investigate's one-line scenario: trigger → effect → what is at stake. Before a duration is picked the cost is the
+ * whole book's range across the planning cases; the chosen case's number sits in "Your call" and the footer.
+ */
+export function ScenarioStrip({ scenario, levers }: { scenario: Scenario; levers: LeverOption[] }) {
+  const values = leverValues(levers, scenario.scenarioId);
+  const book = (v: number) => {
+    const o = options(levers, scenario, v);
+    return { cost: o.reduce((a, x) => a + x.exposureBefore, 0), events: o.reduce((a, x) => a + x.eventsBefore, 0), label: o[0]?.leverLabel };
+  };
+  const lo = book(values[0]);
+  const hi = book(values.at(-1)!);
+  const TriggerIcon = scenario.scenarioId === 'haze' ? Wind : CloudRain;
+  const item = (Icon: typeof Wind, kicker: string, body: React.ReactNode, tone?: 'critical') => (
+    <div className="flex min-w-0 items-start gap-2.5">
+      <span className={cn('mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg', tone ? 'bg-critical-soft text-critical' : 'bg-accent text-primary')}>
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+      <div className="min-w-0">
+        <div className={cn('text-[11px] font-semibold uppercase tracking-[0.12em]', tone ? 'text-critical' : 'text-muted-foreground')}>{kicker}</div>
+        <div className="text-[13px] leading-snug">{body}</div>
+      </div>
+    </div>
+  );
+  return (
+    <div className="grid grid-cols-[1.1fr_auto_1fr_auto_1.1fr] items-center gap-3">
+      {item(TriggerIcon, 'Trigger', scenario.triggerText)}
+      <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      {item(Activity, 'Effect', scenario.effectText)}
+      <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      {item(
+        Banknote,
+        `${scenario.costLabel}`,
+        <>
+          <span className="font-display text-[17px] font-bold tnum text-critical">
+            {money(lo.cost)}–{money(hi.cost)}
+          </span>{' '}
+          <span className="text-muted-foreground">
+            {scenario.valueKind === 'avoid' ? 'expected claims' : 'at stake'} · {count(lo.events)}–{count(hi.events)} {scenario.eventNoun} · {values[0]}–{values.at(-1)} days
+          </span>
+        </>,
+        'critical',
+      )}
+    </div>
+  );
+}
+
 function options(levers: LeverOption[], scenario: Scenario, v: number) {
   return optionsAt(levers, scenario.scenarioId, v);
 }
@@ -105,64 +152,14 @@ export function LeverCards({
   lever,
   onPick,
   readOnly,
-  rows,
 }: {
   scenario: Scenario;
   levers: LeverOption[];
   lever: number;
   onPick?: (v: number) => void;
   readOnly?: boolean;
-  /** Narrow column: one option per row instead of three cards side by side. */
-  rows?: boolean;
 }) {
   const values = leverValues(levers, scenario.scenarioId);
-  if (rows) {
-    return (
-      <div className="flex flex-col gap-2">
-        {values.map((v) => {
-          const high = optionsAt(levers, scenario.scenarioId, v).find((o) => o.segment === 'high')!;
-          const selected = v === lever;
-          const Comp = readOnly ? 'div' : 'button';
-          return (
-            <Comp
-              key={v}
-              type={readOnly ? undefined : 'button'}
-              onClick={readOnly ? undefined : () => onPick?.(v)}
-              aria-pressed={readOnly ? undefined : selected}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-xl border bg-card px-3.5 py-2.5 text-left transition',
-                !readOnly && 'hover:shadow-lift',
-                selected ? 'border-primary shadow-lift ring-2 ring-primary/25' : 'opacity-90',
-              )}
-            >
-              <span
-                className={cn(
-                  'grid h-5 w-5 shrink-0 place-items-center rounded-full border-2',
-                  selected ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
-                )}
-              >
-                {selected && <Check className="h-3 w-3" strokeWidth={3.5} />}
-              </span>
-              <span className="w-[78px] shrink-0">
-                <span className="block font-display text-[18px] font-semibold leading-none">{high.leverLabel}</span>
-                <span className="mt-0.5 block text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-muted-foreground">{high.leverNote}</span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-[15px] font-semibold leading-none tnum">{count(high.units)}</span>
-                <span className="mt-0.5 block text-[11px] leading-tight text-muted-foreground">
-                  high-risk {scenario.unitNoun} · {count(high.eventsBefore)} {scenario.eventNoun}
-                </span>
-              </span>
-              <span className="shrink-0 rounded-lg bg-critical-soft/70 px-2.5 py-1 text-right">
-                <span className="block text-[10.5px] font-medium leading-none text-critical">{scenario.valueKind === 'avoid' ? 'Do nothing' : 'Missed'}</span>
-                <span className="block font-display text-[16px] font-bold leading-tight tnum text-critical">{money(high.exposureBefore)}</span>
-              </span>
-            </Comp>
-          );
-        })}
-      </div>
-    );
-  }
   return (
     <div className="grid grid-cols-3 gap-3">
       {values.map((v) => {
@@ -351,6 +348,86 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
   );
 }
 
+/* ---------- Cohort on page 2: switch each risk band on and see if its actions pay back ---------- */
+
+export function CohortPayback({
+  scenario,
+  levers,
+  lever,
+  segments,
+  onToggle,
+  labels,
+}: {
+  scenario: Scenario;
+  levers: LeverOption[];
+  lever: number;
+  segments: Segment[];
+  onToggle: (s: Segment) => void;
+  /** Business wording for the cost row and the events row, e.g. "Cost of the packages", "Kept out of hospital". */
+  labels?: { cost: string; events: string };
+}) {
+  const opts = optionsAt(levers, scenario.scenarioId, lever);
+  const costLabel = labels?.cost ?? 'Cost of the actions';
+  const eventsLabel = labels?.events ?? scenario.impactEventsLabel;
+  return (
+    <div className="grid grid-cols-3 gap-3">
+      {opts.map((o) => {
+        const on = segments.includes(o.segment);
+        const value = o.exposureBefore - o.exposureAfter;
+        const net = value - o.campaignCost;
+        const idle = o.campaignCost === 0;
+        const pays = !idle && net >= 0;
+        return (
+          <button
+            key={o.segment}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onToggle(o.segment)}
+            className={cn(
+              'flex flex-col rounded-xl border-2 p-3.5 text-left transition hover:shadow-card',
+              on ? 'border-primary bg-accent/40' : 'border-dashed border-border bg-card',
+            )}
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-[14.5px] font-semibold">
+                <span className={cn('h-2.5 w-2.5 rounded-sm', SEG_STYLE[o.segment].bar)} />
+                {o.segmentLabel}
+              </span>
+              <span className={cn('relative h-5 w-9 shrink-0 rounded-full transition', on ? 'bg-primary' : 'bg-muted')} aria-hidden="true">
+                <span className={cn('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-[left]', on ? 'left-[18px]' : 'left-0.5')} />
+              </span>
+            </span>
+            <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-muted-foreground">{o.segmentRule}</span>
+            <span className="mt-2.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[12.5px]">
+              <span className="text-muted-foreground">{scenario.unitNoun[0].toUpperCase() + scenario.unitNoun.slice(1)}</span>
+              <span className="text-right font-semibold tnum">{count(o.units)}</span>
+              <span className="text-muted-foreground">Expected {scenario.eventNoun}</span>
+              <span className="text-right font-semibold tnum">{count(o.eventsBefore)}</span>
+              <span className="text-muted-foreground">{costLabel}</span>
+              <span className="text-right font-semibold tnum text-critical">{money(o.campaignCost)}</span>
+              <span className="text-muted-foreground">{scenario.impactValueLabel}</span>
+              <span className="text-right font-semibold tnum text-success">{money(value)}</span>
+              <span className="text-muted-foreground">{eventsLabel}</span>
+              <span className="text-right font-semibold tnum">{count(o.eventsBefore - o.eventsAfter)}</span>
+            </span>
+            <span className="mt-2.5 flex items-baseline justify-between gap-2 border-t pt-2 text-[13px] font-semibold">
+              <span className={idle ? 'text-muted-foreground' : pays ? 'text-success' : 'text-critical'}>
+                {idle ? 'No actions needed' : pays ? `Pays back ${(value / o.campaignCost).toFixed(1)}×` : "Doesn't pay back"}
+              </span>
+              {!idle && (
+                <span className={cn('font-display text-[15px] tnum', pays ? 'text-success' : 'text-critical')}>
+                  {net >= 0 ? '+' : '−'}
+                  {money(Math.abs(net))}
+                </span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ---------- Actions: the next-best-action ladder ---------- */
 
 const LEVEL_STYLE: Record<string, string> = {
@@ -359,7 +436,7 @@ const LEVEL_STYLE: Record<string, string> = {
   L3: 'bg-ink text-white dark:bg-[#2dd4bf] dark:text-ink',
 };
 
-export function NbaLadder({ rules }: { rules: NbaRule[] }) {
+export function NbaLadder({ rules, note }: { rules: NbaRule[]; note?: string }) {
   const actions = rules.filter((r) => r.level !== 'X');
   const suppress = rules.find((r) => r.level === 'X');
   const max = Math.max(1, ...actions.map((r) => r.units));
@@ -405,7 +482,7 @@ export function NbaLadder({ rules }: { rules: NbaRule[] }) {
         )}
       </div>
       <p className="mt-2 text-[12.5px] text-muted-foreground">
-        Higher risk gets a higher level, and each level includes the actions below it. The suppression rule always applies.
+        {note ?? 'Levels are cumulative: each includes the actions below it. Suppression rule applied.'}
       </p>
     </div>
   );
@@ -530,7 +607,7 @@ export function ImpactPanel({ scenario, summary, compact }: { scenario: Scenario
       <div className="mt-5 space-y-2.5">
         <div>
           <div className="flex justify-between text-[12.5px]">
-            <span className="text-muted-foreground">{scenario.costLabel}</span>
+            <span className="text-muted-foreground">{scenario.costLabel} · this cohort</span>
             <span className="font-semibold tnum">{money(summary.before)}</span>
           </div>
           <div className="mt-1 h-2.5 rounded-full bg-critical/80" />

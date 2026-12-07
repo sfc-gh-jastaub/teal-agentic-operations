@@ -55,7 +55,7 @@ export function DecisionRail({ steps }: { steps: RailStep[] }) {
             <div className={cn('text-[14px] font-semibold', s.state === 'todo' ? 'text-ink-muted' : 'text-white')}>{s.label}</div>
             <div
               className={cn(
-                'truncate text-[12px]',
+                'line-clamp-2 text-[12px] leading-tight',
                 s.state === 'agent' ? 'font-mono text-[#9fe0f7]' : s.state === 'you' ? 'font-semibold text-[#fcd34d]' : 'text-ink-muted',
               )}
             >
@@ -68,12 +68,24 @@ export function DecisionRail({ steps }: { steps: RailStep[] }) {
   );
 }
 
+/**
+ * Investigate runs the loop in the order a manager decides it: the next best action picks one action per
+ * person, then the manager switches on the risk groups that pay back. (The agent builds its cohort first.)
+ * Page 1 is Scenario and Plan; page 2 is Actions and Cohort, then Send.
+ */
+const MANUAL_STEPS = [
+  ['Scenario', 'Haze trigger'],
+  ['Plan', 'Duration and cost'],
+  ['Actions', 'One per person'],
+  ['Cohort', 'Who gets them and payback'],
+  ['Send', 'Impact and approval'],
+] as const;
+
 export function manualRail(page: 1 | 2): RailStep[] {
-  const subs = ['Trigger and cost', 'Size the risk', 'Who matters', 'Next best action', 'Your approval'];
-  return RAIL_LABELS.map((label, i) => ({
+  return MANUAL_STEPS.map(([label, sub], i) => ({
     label,
-    sub: subs[i],
-    state: page === 1 ? (i < 3 ? 'current' : 'todo') : i < 3 ? 'done' : i === 3 ? 'current' : 'you',
+    sub,
+    state: page === 1 ? (i < 2 ? 'current' : 'todo') : i < 2 ? 'done' : i < 4 ? 'current' : 'you',
   }));
 }
 
