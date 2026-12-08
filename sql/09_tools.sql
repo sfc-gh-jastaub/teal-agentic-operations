@@ -70,13 +70,13 @@ CREATE OR REPLACE TABLE NBA_POLICY (
   EFFECT DOUBLE, UNIT_COST DOUBLE, CHANNEL STRING, MESSAGE_ACTIONS STRING)
   COMMENT = 'Next-best-action policy: rule, effect and unit cost per level';
 INSERT INTO NBA_POLICY VALUES
- ('insurance','haze','L1','Free N95 mask pack','Best value for everyone else in the cohort','policyholders','shield',0.15,3.2,'SMS',
+ ('insurance','haze','L1','N95 Mask','Chance of admission above 0.05%','policyholders','shield',0.20,2.4,'SMS',
   'Free N95 mask pack: reply YES for delivery'),
- ('insurance','haze','L2','Mask pack + early inhaler refill','Asthma or COPD with a refill due, when the refill saves more than masks alone','policyholders','pill',0.30,6.2,'Email',
+ ('insurance','haze','L2','Early Inhaler Refill','Asthma or COPD with a refill due within 30 days (duty of care)','policyholders','pill',0.30,6.2,'Email',
   'Free N95 mask pack: reply YES for delivery | Inhaler refill is due soon: refill early so you are covered'),
- ('insurance','haze','L3','Mask pack + GP or teleconsult check','Chance of admission above about 1.4% (2.3% with a refill due): the check saves more than it costs','policyholders','stethoscope',0.50,36,'Email',
+ ('insurance','haze','L3','Teleconsult Check','Chance of admission above 1.7% (2.3% if a refill is due)','policyholders','stethoscope',0.50,36,'Email',
   'Free N95 mask pack: reply YES for delivery, or collect from any Teal partner pharmacy | Free GP or teleconsult check-up this week, including a medication review: [Book a slot]'),
- ('insurance','haze','X','No message','No contact consent','policyholders','ban',0,0,NULL,NULL),
+ ('insurance','haze','X','No message','Chance of admission below 0.05%, or no contact consent','policyholders','ban',0,0,NULL,NULL),
  ('insurance','flood','L1','Safety alert: move to higher ground, avoid flooded roads','Everyone in the cohort','customers','alert',0.20,1.2,'SMS',
   'Flash-flood risk during the warning window: move the car to higher ground and do not drive through water'),
  ('insurance','flood','L2','What to do if your car floods','Has flood cover','customers','umbrella',0.28,1.5,'Push',
@@ -84,11 +84,11 @@ INSERT INTO NBA_POLICY VALUES
  ('insurance','flood','L3','Tow truck on standby','Car registered inside a high-severity hotspot','customers','truck',0.45,6,'Push',
   'Avoid the hotspot roads during the warning window; travel before or after it | If water reaches the car, do not start the engine; call Teal and we tow it | A tow truck is on standby nearby for Teal customers today'),
  ('insurance','flood','X','No message','No contact consent','customers','ban',0,0,NULL,NULL),
- ('automotive','haze','L1','Haze tip + free cabin-filter check at next visit','Everyone in the cohort','customers','wind',0.35,1.5,'SMS',
+ ('automotive','haze','L1','Haze tip + free cabin-filter check at next visit','Everyone in the cohort','customers','wind',0.15,4,'SMS',
   'Haze tip: set the air-con to recirculate | Free cabin-filter check at the next visit'),
- ('automotive','haze','L2','Discounted PM2.5 cabin filter, book a slot now','Cabin filter 30+ months old','customers','tag',0.70,10,'Email',
+ ('automotive','haze','L2','Discounted PM2.5 cabin filter, book a slot now','Cabin filter 30+ months old','customers','tag',0.40,14,'Email',
   'Haze tip: set the air-con to recirculate | Discounted PM2.5 cabin filter: [Book a slot]'),
- ('automotive','haze','L3','Priority slot with courtesy pick-up','Complained about weak air-con','customers','car',0.82,28,'Email',
+ ('automotive','haze','L3','Priority slot with courtesy pick-up','Complained about weak air-con','customers','car',0.55,30,'Email',
   'Haze tip: set the air-con to recirculate | Discounted PM2.5 cabin filter, fitted this week: [Book a slot] | Priority service slot with free courtesy pick-up from home'),
  ('automotive','haze','X','No message','No marketing consent','customers','ban',0,0,NULL,NULL),
  ('automotive','flood','L1','Move basement stock to upper floors','Below level 2 and the site has deck space','vehicles','arrow-up',0.92,35,'SMS',
@@ -98,13 +98,13 @@ INSERT INTO NBA_POLICY VALUES
  ('automotive','flood','L3','Move stock off site + sandbag service bays','Site has no deck space','vehicles','truck',0.90,110,'Task list',
   'Drive the listed vehicles to the overflow deck at Teal Motors Ubi by 13:30 | Sandbag the service-bay entrances | Confirm with a photo in the app'),
  ('automotive','flood','X','Call instead of message','Customer has no contact consent','customers','phone',0,0,NULL,NULL),
- ('energy','haze','L1','Haze kit at the front of the store','Every station in the cohort','stations','store',0.30,150,'SMS',
+ ('energy','haze','L1','Haze kit at the front of the store','Stock only just covers the haze (runs out in the last 2 days, or under 3 days to spare)','stations','store',0.30,150,'SMS',
   'Haze kit (N95 masks, eye drops, water) at the front counter by 10:00'),
- ('energy','haze','L2','Move stock over from low-risk stations','Under 3 days of haze stock','stations','repeat',0.70,450,'Store plan',
+ ('energy','haze','L2','Move stock over from low-risk stations','Runs out more than 2 days before the haze ends','stations','repeat',0.70,450,'Store plan',
   'Haze kit at the front counter by 10:00 | Receive masks and eye drops transferred from an East station by 15:00'),
- ('energy','haze','L3','Rush a supplier order + loyalty-app promotion','Busy station (1,800+ visits a day) with under 2.2 days of stock','stations','zap',0.88,1600,'Store plan',
+ ('energy','haze','L3','Rush a supplier order + loyalty-app promotion','Busy station (1,800+ visits a day) that runs out in the first half of the haze','stations','zap',0.88,1600,'Store plan',
   'Haze kit (N95 masks, eye drops, water) at the front counter by 10:00 | Supplier order of masks expedited to arrive tomorrow 08:00 | Loyalty-app offer to members within 3 km goes out at 11:00'),
- ('energy','haze','X','No action','Already holding 10+ days of haze stock','stations','check',0,0,NULL,NULL),
+ ('energy','haze','X','No action','Stock lasts the haze with 3+ days to spare','stations','check',0,0,NULL,NULL),
  ('energy','flood','L1','Bring the delivery forward','Tank below 40%: fill before the rain','deliveries','clock',0.85,380,'SMS',
   'Tanker drop moved forward to before 13:00 | Keep the forecourt clear for the tanker 15 minutes before'),
  ('energy','flood','L2','Delay the delivery until the warning ends','Enough stock to last the window','deliveries','pause',0.90,120,'Delivery plan',
@@ -144,24 +144,28 @@ ih AS (
 x AS (
   SELECT s.*,
     CASE
-      -- One package per person: the one whose expected saving (claims at stake x its effect) minus its
-      -- price is highest, from their own model score. The refill package needs asthma or COPD with a refill due.
+      -- One package per person: the GP check where its expected saving (claims at stake x its effect) minus its
+      -- price beats the alternatives, from their own model score. Duty of care: anyone with asthma or COPD and a
+      -- refill due always gets at least the refill package. Masks for anyone above a 0.05% chance of admission;
+      -- below that, no package. Payback by segment then shows where the spend is worth it.
       WHEN s.INDUSTRY = 'insurance' AND s.SCENARIO_ID = 'haze' THEN
         CASE WHEN NOT p.CONTACT_CONSENT THEN 'X'
              WHEN s.EXPOSURE * ih.E3 - ih.C3 >= GREATEST(s.EXPOSURE * ih.E1 - ih.C1,
                     IFF((p.ASTHMA OR p.COPD) AND p.REFILL_DUE_DAYS <= 30, s.EXPOSURE * ih.E2 - ih.C2, s.EXPOSURE * ih.E1 - ih.C1)) THEN 'L3'
-             WHEN (p.ASTHMA OR p.COPD) AND p.REFILL_DUE_DAYS <= 30 AND s.EXPOSURE * ih.E2 - ih.C2 >= s.EXPOSURE * ih.E1 - ih.C1 THEN 'L2'
-             ELSE 'L1' END
+             WHEN (p.ASTHMA OR p.COPD) AND p.REFILL_DUE_DAYS <= 30 THEN 'L2'
+             WHEN s.P > 0.0005 THEN 'L1'
+             ELSE 'X' END
       WHEN s.INDUSTRY = 'insurance' THEN
         CASE WHEN NOT p.CONTACT_CONSENT THEN 'X' WHEN pa.FLOOD_SEVERITY = 2 THEN 'L3' WHEN p.FLOOD_COVER THEN 'L2' ELSE 'L1' END
       WHEN s.INDUSTRY = 'automotive' AND s.SCENARIO_ID = 'haze' THEN
         CASE WHEN NOT c.CONTACT_CONSENT THEN 'X' WHEN c.AIRCON_COMPLAINT THEN 'L3'
              WHEN c.MONTHS_SINCE_FILTER >= 30 THEN 'L2' ELSE 'L1' END
       WHEN s.INDUSTRY = 'automotive' THEN IFF(vs.DECK_SPACE, 'L1', 'L3')
+      -- Energy haze rules move with the haze length: the earlier a station runs out, the bigger the response.
       WHEN s.SCENARIO_ID = 'haze' THEN
-        CASE WHEN st.MASK_STOCK_DAYS >= 10 THEN 'X'
-             WHEN st.MASK_STOCK_DAYS < 2.2 AND st.DAILY_FOOTFALL >= 1800 THEN 'L3'
-             WHEN st.MASK_STOCK_DAYS < 3 THEN 'L2' ELSE 'L1' END
+        CASE WHEN st.DAILY_FOOTFALL >= 1800 AND st.MASK_STOCK_DAYS < s.LEVER / 2 THEN 'L3'
+             WHEN st.MASK_STOCK_DAYS < s.LEVER - 2 THEN 'L2'
+             WHEN st.MASK_STOCK_DAYS < s.LEVER + 3 THEN 'L1' ELSE 'X' END
       ELSE CASE WHEN ds.FLOOD_SEVERITY = 2 THEN 'L3' WHEN d.TANK_PCT < 40 THEN 'L1' ELSE 'L2' END
     END AS LEVEL,
     CASE
@@ -287,8 +291,9 @@ BEGIN
                      WHEN 'medium' THEN 'Score ' || TEAL_OPS.AI.PCT_TEXT(t.MEDIUM_MIN) || CHR(8211) || TEAL_OPS.AI.PCT_TEXT(t.HIGH_MIN)
                      ELSE 'Score < ' || TEAL_OPS.AI.PCT_TEXT(t.MEDIUM_MIN) END
         || ' · ' || ROUND(a.F1 * 100) || '% ' || pt.F1_TEXT || ' · ' || ROUND(a.F2 * 100) || '% ' || pt.F2_TEXT,
-      a.UNITS, ROUND(a.EB), ROUND(a.EA), ROUND(a.XB, -3), ROUND(a.XA, -3),
-      ROUND(a.COST + IFF(a.INDUSTRY = 'automotive' AND a.SCENARIO_ID = 'flood' AND a.SEGMENT = 'high', NVL(b.L2_UNITS, 0) * 25, 0), -3),
+      -- Whole dollars, so a handful of S$150 station kits still shows; the app formats the amounts.
+      a.UNITS, ROUND(a.EB), ROUND(a.EA), ROUND(a.XB), ROUND(a.XA),
+      ROUND(a.COST + IFF(a.INDUSTRY = 'automotive' AND a.SCENARIO_ID = 'flood' AND a.SEGMENT = 'high', NVL(b.L2_UNITS, 0) * 25, 0)),
       a.MEAN_P, DECODE(a.SEGMENT, 'high', t.HIGH_MIN, 'medium', t.MEDIUM_MIN, 0), a.MODEL_NAME, a.MODEL_VERSION, a.SCORED_AT
     FROM agg a
     JOIN lv ON lv.INDUSTRY = a.INDUSTRY AND lv.SCENARIO_ID = a.SCENARIO_ID AND lv.LEVER_VALUE = a.LEVER

@@ -6,12 +6,13 @@
  */
 import { AiChip, NamedIcon } from '@/components/ui-bits';
 import { CountUp } from '@/components/count-up';
+import { SEG_COLOR } from '@/components/haze-forecast';
 import { MessageCanvas } from '@/components/email-preview';
 import { type CohortSummary, leverValues, optionsAt, summarize } from '@/lib/compute';
 import { postJson } from '@/lib/hooks';
 import { count, money } from '@/lib/money';
 import { SAMPLE } from '@/lib/sample';
-import type { LeverOption, ModelCard, NbaRule, Recipient, Scenario, Segment } from '@/lib/types';
+import type { LeverOption, ModelCard, NbaRule, PlanLevel, Recipient, Scenario, Segment } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useMutation } from '@tanstack/react-query';
 import { Activity, ArrowRight, Banknote, Check, CloudRain, RefreshCw, Sparkles, Wind } from 'lucide-react';
@@ -484,6 +485,124 @@ export function NbaLadder({ rules, note }: { rules: NbaRule[]; note?: string }) 
       <p className="mt-2 text-[12.5px] text-muted-foreground">
         {note ?? 'Levels are cumulative: each includes the actions below it. Suppression rule applied.'}
       </p>
+    </div>
+  );
+}
+
+/** A per-unit price in full: S$3.20, S$36, S$1,600. */
+function unitPrice(n: number): string {
+  const cents = n < 10 && !Number.isInteger(n) ? 2 : 0;
+  return `S$${n.toLocaleString('en-SG', { minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
+}
+
+/**
+ * The next best action for the whole book: what each package costs, what it is assumed to do, who
+ * gets it, and how many in each segment. Segments switched on in the cohort step are highlighted.
+ */
+export function NbaTable({
+  nba,
+  planLevels,
+  levers,
+  scenario,
+  lever,
+  segments,
+  explain,
+  effectText,
+  note,
+}: {
+  nba: NbaRule[];
+  planLevels: PlanLevel[];
+  levers: LeverOption[];
+  scenario: Scenario;
+  lever: number;
+  segments: Segment[];
+  explain: string;
+  /** Chip text for a level's assumed effect, given it as a whole percent. */
+  effectText: (pct: number) => string;
+  note?: string;
+}) {
+  const options = optionsAt(levers, scenario.scenarioId, lever);
+  const rows = planLevels.filter((p) => p.scenarioId === scenario.scenarioId && p.leverValue === lever);
+  const unitsAt = (level: string | null, seg: Segment) =>
+    rows.filter((p) => (level === null || p.level === level) && p.segment === seg).reduce((a, p) => a + p.units, 0);
+  const rules = nba.filter((r) => r.scenarioId === scenario.scenarioId).sort((a, b) => a.level.localeCompare(b.level));
+  const actions = rules.filter((r) => r.level !== 'X');
+  const suppress = rules.find((r) => r.level === 'X');
+  const grid = 'grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_repeat(3,96px)] gap-x-3 px-4';
+  const segCells = (level: string | null, strong = false) =>
+    options.map((o) => {
+      const n = unitsAt(level, o.segment);
+      const on = segments.includes(o.segment);
+      return (
+        <span
+          key={o.segment}
+          className={cn(
+            '-mx-1.5 flex items-center justify-end px-1.5 py-3 font-display tnum',
+            on ? 'bg-primary/[0.07]' : 'text-muted-foreground/70',
+            strong ? 'text-[15px] font-bold' : 'text-[15px] font-semibold',
+            !n && 'font-normal text-muted-foreground/50',
+          )}
+        >
+          {n ? count(n) : '–'}
+        </span>
+      );
+    });
+
+  return (
+    <div>
+      <p className="mb-3 max-w-[72ch] text-[14px] leading-relaxed text-foreground/85">{explain}</p>
+      <div className="overflow-hidden rounded-xl border">
+        <div className={cn(grid, 'bg-muted text-[11.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground')}>
+          <span className="py-2">Package</span>
+          <span className="py-2">Given when</span>
+          {options.map((o) => (
+            <span
+              key={o.segment}
+              className={cn(
+                '-mx-1.5 flex items-center justify-end gap-1.5 whitespace-nowrap px-1.5 py-2 normal-case tracking-normal text-[12px]',
+                segments.includes(o.segment) ? 'bg-primary/[0.1] text-foreground' : '',
+              )}
+            >
+              <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: SEG_COLOR[o.segment] }} />
+              {o.segmentLabel}
+            </span>
+          ))}
+        </div>
+        {actions.map((r, i) => (
+          <div key={r.level} className={cn(grid, 'border-t animate-rise')} style={{ animationDelay: `${i * 90}ms` }}>
+            <span className="flex min-w-0 items-center py-3">
+              <span className="min-w-0">
+                <span className="block text-[14px] font-semibold leading-snug">{r.action}</span>
+                <span className="mt-1.5 flex flex-wrap gap-1.5 whitespace-nowrap text-[11.5px] tnum">
+                  <span className="rounded bg-secondary px-1.5 py-0.5 font-semibold">{unitPrice(r.unitCost ?? 0)} each</span>
+                  {Boolean(r.effect) && (
+                    <span className="rounded bg-accent px-1.5 py-0.5 font-semibold text-accent-foreground">
+                      {effectText(Math.round((r.effect ?? 0) * 100))}
+                    </span>
+                  )}
+                </span>
+              </span>
+            </span>
+            <span className="flex items-center py-3 text-[13px] leading-snug text-muted-foreground">{r.ruleText}</span>
+            {segCells(r.level)}
+          </div>
+        ))}
+        {suppress && (
+          <div className={cn(grid, 'border-t bg-muted/50 text-muted-foreground')}>
+            <span className="flex items-center py-3 text-[14px] font-semibold">{suppress.action}</span>
+            <span className="flex items-center py-3 text-[13px]">{suppress.ruleText}</span>
+            {segCells(suppress.level)}
+          </div>
+        )}
+        <div className={cn(grid, 'border-t-2 bg-card')}>
+          <span className="flex items-center py-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            Total {scenario.unitNoun}
+          </span>
+          <span />
+          {segCells(null, true)}
+        </div>
+      </div>
+      {note && <p className="mt-2 text-[12.5px] text-muted-foreground">{note}</p>}
     </div>
   );
 }

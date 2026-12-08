@@ -74,8 +74,8 @@ with sync_playwright() as p:
     shot(page, "04-investigate", "05-investigate")
     page.wait_for_timeout(5000)  # page 1 prepares page 2 in the background
 
-    page.get_by_role("link", name="Create campaign for selected cohort").click()
-    page.get_by_text("4 · Actions").wait_for(timeout=20000)
+    page.get_by_role("link", name="Plan Response").click()
+    page.get_by_text("3 · Actions").wait_for(timeout=20000)
     page.get_by_text("From their record").wait_for(timeout=20000)
     shot(page, "05-action", "06-action")
     page.get_by_role("button", name="Redraft", exact=True).click()

@@ -77,7 +77,10 @@ const BANDS = [
   { x: 1062, w: 320, label: 'Activation', fill: 'var(--success)' },
 ] as const;
 
-/** [from, to, tone of the flow along it]. The React app takes in the agent, the forecast and AI_COMPLETE. */
+/**
+ * [from, to, tone of the flow along it]. The React app takes in the agent, the forecast and AI_COMPLETE, and
+ * activates campaigns, which send the email.
+ */
 const EDGES: [NodeId, NodeId, Tone][] = [
   ['business', 'landing', 'data'],
   ['psi', 'landing', 'data'],
@@ -88,11 +91,11 @@ const EDGES: [NodeId, NodeId, Tone][] = [
   ['processed', 'ml', 'ai'],
   ['processed', 'aic', 'ai'],
   ['sv', 'agent', 'ai'],
-  ['agent', 'campaign', 'act'],
   ['agent', 'app', 'act'],
   ['ml', 'app', 'ai'],
   ['aic', 'app', 'ai'],
-  ['app', 'email', 'act'],
+  ['app', 'campaign', 'act'],
+  ['campaign', 'email', 'act'],
 ];
 
 const BUSINESS_TABLES: Record<IndustryId, string> = {
@@ -119,9 +122,9 @@ function nodesFor(industry: IndustryId, bundle: Bundle, campaigns: Campaign[]): 
     { id: 'ml', x: 735, y: MID, icon: BrainCircuit, tone: 'ai', title: 'ML forecast', object: m ? `${short(m.modelName)} ${m.modelVersion}` : 'Model Registry', figure: m ? `XGBoost · AUC ${m.holdoutAuc.toFixed(2)}` : undefined },
     { id: 'aic', x: 735, y: BOT, icon: Sparkles, tone: 'ai', title: 'AI_COMPLETE', object: 'Cortex AI function', figure: `${bundle.brief?.model ?? 'claude-sonnet-4-5'} · brief, drafts` },
     { id: 'agent', x: 945, y: TOP, above: true, icon: Bot, tone: 'ai', title: 'Cortex Agent', object: short(bundle.stack.agent), figure: '7 tools · never sends' },
-    { id: 'campaign', x: 1150, y: TOP, above: true, icon: Megaphone, tone: 'act', title: 'Campaign activation', object: 'CAMPAIGNS · SEND_LOG', figure: `${live} live · ${awaiting} awaiting` },
-    { id: 'app', x: 1150, y: MID, icon: AppWindow, tone: 'act', title: 'React app', object: 'Snowflake App Runtime', figure: 'This app' },
-    { id: 'email', x: 1300, y: MID, above: true, icon: Mail, tone: 'act', title: 'Email', object: 'Per recipient', figure: 'After you approve' },
+    { id: 'app', x: 1130, y: MID, icon: AppWindow, tone: 'act', title: 'React app', object: 'Snowflake App Runtime', figure: 'This app' },
+    { id: 'campaign', x: 1300, y: MID, above: true, icon: Megaphone, tone: 'act', title: 'Campaign activation', object: 'CAMPAIGNS · SEND_LOG', figure: `${live} live · ${awaiting} awaiting` },
+    { id: 'email', x: 1300, y: BOT, icon: Mail, tone: 'act', title: 'Email', object: 'Per recipient', figure: 'After you approve' },
   ];
 }
 
@@ -143,7 +146,7 @@ export function DataFlow({ industry, bundle, campaigns }: { industry: IndustryId
   });
 
   return (
-    <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }} role="img" aria-label="Data flow from business and external data through Snowflake to campaigns, the app and email">
+    <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }} role="img" aria-label="Data flow from business and external data through Snowflake to the app, campaigns and email">
       <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
         {BANDS.map((b) => (
           <rect

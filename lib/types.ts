@@ -150,6 +150,10 @@ export interface NbaRule {
   units: number;
   unitText: string;
   icon: string;
+  /** Playbook assumption: share of the at-risk value the level removes. */
+  effect?: number;
+  /** Price per unit (person, vehicle or site). */
+  unitCost?: number;
 }
 
 export interface Recipient {

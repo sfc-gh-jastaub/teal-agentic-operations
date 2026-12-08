@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 const SEGMENTS: Segment[] = ['high', 'medium', 'low'];
-const SEG_COLOR: Record<Segment, string> = { high: '#c2410c', medium: '#f59e0b', low: 'var(--chart-axis)' };
+export const SEG_COLOR: Record<Segment, string> = { high: '#c2410c', medium: '#f59e0b', low: 'var(--chart-axis)' };
 /** Share of one Unhealthy day's excess PSI that shows up as events 0-4 days later. */
 const LAG = [0, 0.2, 0.45, 0.25, 0.1];
 const DAYS = 19;
