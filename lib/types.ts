@@ -171,6 +171,8 @@ export interface Recipient {
   body?: string;
   model?: string;
   latencyMs?: number;
+  /** Set when the example comes from outside the cohort, e.g. "Medium risk, outside this cohort". */
+  note?: string;
 }
 
 export type StepStage = 'scenario' | 'plan' | 'cohort' | 'actions' | 'message' | 'guardrails' | 'submit';

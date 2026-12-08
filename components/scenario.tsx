@@ -673,13 +673,19 @@ export function MessagePreview({
               <span className={cn('rounded px-1.5 py-0.5 font-display text-[11px] font-bold', LEVEL_STYLE[x.level])}>{x.level}</span>
             </div>
             <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{x.roleLabel}</div>
+            {x.note && <div className="mt-0.5 truncate text-[11.5px] font-semibold text-warning">{x.note}</div>}
           </button>
         ))}
-        <p className="mt-1 text-[11.5px] leading-snug text-muted-foreground">Real cohort members, names masked. One example per level.</p>
+        <p className="mt-1 text-[11.5px] leading-snug text-muted-foreground">
+          {list.some((x) => x.note)
+            ? 'Real members, names masked. One example per level; a level this cohort does not need is shown from outside it.'
+            : 'Real cohort members, names masked. One example per level.'}
+        </p>
       </div>
 
       <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-card">
         <div className="border-b bg-muted/30 px-5 py-2 text-[12px] leading-snug text-muted-foreground">
+          {r.note && <span className="font-semibold text-warning">{r.note}. </span>}
           <span className="font-semibold text-foreground/70">From their record:</span> {r.facts}
         </div>
         <div className={cn('relative', pending && 'animate-shimmer')}>

@@ -38,8 +38,10 @@ CREATE TABLE IF NOT EXISTS TEAL_OPS.CORE.RUN_ACTIONS (
 CREATE TABLE IF NOT EXISTS TEAL_OPS.CORE.RUN_MESSAGES (
   RUN_ID STRING, LEVEL STRING, SORT NUMBER, ENTITY_ID STRING, DISPLAY_NAME STRING, FIRST_NAME STRING, ROLE_LABEL STRING,
   CHANNEL STRING, MASKED_ID STRING, FACTS STRING, ACTIONS STRING, SUBJECT STRING, BODY STRING, MODEL STRING,
-  LATENCY_MS NUMBER, GENERATED_AT TIMESTAMP_LTZ)
+  LATENCY_MS NUMBER, GENERATED_AT TIMESTAMP_LTZ, NOTE STRING)
   COMMENT = 'Example messages drafted by Cortex AI_COMPLETE for real cohort members';
+-- Set when the example is not in the cohort (see RUN_EXEMPLARS_V).
+ALTER TABLE TEAL_OPS.CORE.RUN_MESSAGES ADD COLUMN IF NOT EXISTS NOTE STRING;
 CREATE TABLE IF NOT EXISTS TEAL_OPS.CORE.SEND_LOG (
   RUN_ID STRING, CAMPAIGN_ID STRING, LEVEL STRING, UNITS NUMBER, APPROVED_BY STRING, SENT_AT TIMESTAMP_LTZ)
   COMMENT = 'What was sent on approval (simulated delivery)';
@@ -575,12 +577,22 @@ $$;
 -- Tool 5: DRAFT_MESSAGES (Cortex AI_COMPLETE for one real member per action level)
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE VIEW RUN_EXEMPLARS_V COMMENT = 'One real cohort member (or site) per action level, with the facts a message should use' AS
-WITH r AS (SELECT RUN_ID, INDUSTRY, SCENARIO_ID FROM TEAL_OPS.CORE.AGENT_RUNS),
-top AS (
-  SELECT c.*, r.INDUSTRY, r.SCENARIO_ID
+WITH r AS (SELECT RUN_ID, INDUSTRY, SCENARIO_ID, LEVER FROM TEAL_OPS.CORE.AGENT_RUNS),
+inc AS (
+  SELECT c.RUN_ID, c.LEVEL, c.ENTITY_ID, r.INDUSTRY, r.SCENARIO_ID, NULL::STRING AS NOTE
   FROM TEAL_OPS.CORE.RUN_COHORT c JOIN r ON r.RUN_ID = c.RUN_ID
   WHERE c.LEVEL IN ('L1', 'L2', 'L3')
   QUALIFY ROW_NUMBER() OVER (PARTITION BY c.RUN_ID, c.LEVEL ORDER BY c.P DESC, c.ENTITY_ID) = 1),
+-- A level nobody in the cohort gets still has an example: the top-scoring member of the rest of the book at the
+-- same lever, labelled as outside the cohort (so the SMS example still shows when the cohort only needs bigger packages).
+gap AS (
+  SELECT r.RUN_ID, e.LEVEL, e.ENTITY_ID, r.INDUSTRY, r.SCENARIO_ID, INITCAP(e.SEGMENT) || ' risk, outside this cohort' AS NOTE
+  FROM r JOIN TEAL_OPS.AI.ENTITY_RISK e ON e.INDUSTRY = r.INDUSTRY AND e.SCENARIO_ID = r.SCENARIO_ID AND e.LEVER = r.LEVER
+  WHERE e.LEVEL IN ('L1', 'L2', 'L3')
+    AND EXISTS (SELECT 1 FROM TEAL_OPS.CORE.RUN_COHORT c WHERE c.RUN_ID = r.RUN_ID AND c.LEVEL IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM TEAL_OPS.CORE.RUN_COHORT c WHERE c.RUN_ID = r.RUN_ID AND c.LEVEL = e.LEVEL)
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY r.RUN_ID, e.LEVEL ORDER BY e.P DESC, e.ENTITY_ID) = 1),
+top AS (SELECT * FROM inc UNION ALL SELECT * FROM gap),
 ins AS (
   SELECT t.RUN_ID, t.LEVEL, t.ENTITY_ID, p.FIRST_NAME || ' ' || p.LAST_INITIAL || '.' AS DISPLAY_NAME, p.FIRST_NAME,
     'Policyholder' AS ROLE_LABEL, p.MASKED_POLICY AS MASKED_ID,
@@ -592,7 +604,7 @@ ins AS (
       'Car registered in ' || p.AREA || IFF(a.FLOOD_SEVERITY = 2, ', a high-severity hotspot', IFF(a.FLOOD_SEVERITY = 1, ', a flood hotspot', ''))
         || IFF(p.COMMUTE_AREA <> p.AREA, '; commutes through ' || p.COMMUTE_AREA, '')
         || IFF(p.DRIVES_PEAK, '; usually drives at the evening peak', '') || IFF(p.FLOOD_COVER, '; has flood cover', '; no flood cover')
-        || '; flood window ' || NVL(w.WINDOW_TEXT, '15:00-21:00')) AS FACTS
+        || '; flood window ' || NVL(w.WINDOW_TEXT, '15:00-21:00')) AS FACTS, t.NOTE
   FROM top t JOIN TEAL_OPS.DATA.INS_POLICYHOLDERS p ON p.POLICYHOLDER_ID = t.ENTITY_ID
   LEFT JOIN TEAL_OPS.DATA.AREAS a ON a.AREA = p.AREA
   LEFT JOIN TEAL_OPS.CORE.FLOOD_WARNINGS w ON w.DISTRICT = p.AREA
@@ -600,13 +612,14 @@ ins AS (
 aut_h AS (
   SELECT t.RUN_ID, t.LEVEL, t.ENTITY_ID, c.DISPLAY_NAME, SPLIT_PART(c.DISPLAY_NAME, ' ', 1), 'Customer', c.MASKED_PLATE,
     'Drives a ' || c.CAR_AGE || '-year-old ' || c.CAR_MODEL || '; cabin filter last changed ' || c.MONTHS_SINCE_FILTER || ' months ago'
-      || IFF(c.AIRCON_COMPLAINT, '; complained about weak air-con last year', '') || '; lives in ' || c.AREA
+      || IFF(c.AIRCON_COMPLAINT, '; complained about weak air-con last year', '') || '; lives in ' || c.AREA, t.NOTE
   FROM top t JOIN TEAL_OPS.DATA.AUT_CUSTOMERS c ON c.CUSTOMER_ID = t.ENTITY_ID
   WHERE t.INDUSTRY = 'automotive' AND t.SCENARIO_ID = 'haze'),
 aut_f AS (
   SELECT x.RUN_ID, x.LEVEL, x.SITE_ID, sc.CONTACT_NAME, SPLIT_PART(sc.CONTACT_NAME, ' ', 1), sc.ROLE_LABEL, 'Site ' || x.SITE_ID,
     s.NAME || ' has ' || x.N || ' cohort vehicles' || IFF(x.BASEMENT > 0, ', ' || x.BASEMENT || ' of them in basements B1 and B2', '')
-      || IFF(s.DECK_SPACE, '; deck space on the upper floors', '; no deck space; overflow deck at Teal Motors Ubi') || '; flood window 15:00-21:00'
+      || IFF(s.DECK_SPACE, '; deck space on the upper floors', '; no deck space; overflow deck at Teal Motors Ubi') || '; flood window 15:00-21:00',
+    NULL
   FROM (SELECT c.RUN_ID, c.LEVEL, v.SITE_ID, COUNT(*) AS N, COUNT_IF(v.DECK_LEVEL IN ('B1', 'B2')) AS BASEMENT
         FROM TEAL_OPS.CORE.RUN_COHORT c JOIN r ON r.RUN_ID = c.RUN_ID AND r.INDUSTRY = 'automotive' AND r.SCENARIO_ID = 'flood'
         JOIN TEAL_OPS.DATA.AUT_STOCK v ON v.VEHICLE_ID = c.ENTITY_ID
@@ -617,7 +630,7 @@ aut_f AS (
   JOIN TEAL_OPS.AI.SITE_CONTACTS sc ON sc.SITE_ID = x.SITE_ID
   UNION ALL
   SELECT r.RUN_ID, 'L2', b.BOOKING_ID, b.DISPLAY_NAME, SPLIT_PART(b.DISPLAY_NAME, ' ', 1), 'Customer', 'Booking ••••' || RIGHT(b.BOOKING_ID, 3),
-    b.BOOKING_TYPE || ' booked at ' || b.SITE_NAME || ' today at ' || TO_CHAR(b.BOOKED_FOR, 'HH24:MI') || ', inside the flood window'
+    b.BOOKING_TYPE || ' booked at ' || b.SITE_NAME || ' today at ' || TO_CHAR(b.BOOKED_FOR, 'HH24:MI') || ', inside the flood window', NULL
   FROM r JOIN TEAL_OPS.AI.AUT_WINDOW_BOOKINGS_V b
     ON b.SITE_ID IN (SELECT v.SITE_ID FROM TEAL_OPS.CORE.RUN_COHORT c JOIN TEAL_OPS.DATA.AUT_STOCK v ON v.VEHICLE_ID = c.ENTITY_ID WHERE c.RUN_ID = r.RUN_ID)
   WHERE r.INDUSTRY = 'automotive' AND r.SCENARIO_ID = 'flood' AND b.CONTACT_CONSENT
@@ -628,7 +641,7 @@ ene AS (
       'Masks cover ' || s.MASK_STOCK_DAYS || ' days at haze demand; about ' || TEAL_OPS.AI.NUM(s.DAILY_FOOTFALL) || ' visits a day; '
         || TEAL_OPS.AI.NUM(s.LOYALTY_MEMBERS_3KM) || ' loyalty members within 3 km' || IFF(s.NEAR_ESTATE, '; next to a housing estate', ''),
       'Tank at ' || d.TANK_PCT || '%; tanker drop due ' || TO_CHAR(d.SCHEDULED_AT, 'HH24:MI') || IFF(d.IN_WARNING_WINDOW, ', inside the warning window', '')
-        || IFF(s.FLOOD_SEVERITY = 2, '; on the high-severity hotspot list', '') || IFF(s.LOW_LYING, '; low-lying forecourt', ''))
+        || IFF(s.FLOOD_SEVERITY = 2, '; on the high-severity hotspot list', '') || IFF(s.LOW_LYING, '; low-lying forecourt', '')), t.NOTE
   FROM top t
   LEFT JOIN TEAL_OPS.DATA.ENE_DELIVERIES d ON t.SCENARIO_ID = 'flood' AND d.DELIVERY_ID = t.ENTITY_ID
   JOIN TEAL_OPS.DATA.ENE_STATIONS s ON s.STATION_ID = IFF(t.SCENARIO_ID = 'flood', d.STATION_ID, t.ENTITY_ID)
@@ -636,7 +649,7 @@ ene AS (
   WHERE t.INDUSTRY = 'energy'),
 u AS (SELECT * FROM ins UNION ALL SELECT * FROM aut_h UNION ALL SELECT * FROM aut_f UNION ALL SELECT * FROM ene)
 SELECT u.RUN_ID, u.LEVEL, DECODE(u.LEVEL, 'L3', 1, 'L2', 2, 3) AS SORT, u.ENTITY_ID, u.DISPLAY_NAME, u.FIRST_NAME, u.ROLE_LABEL,
-  n.CHANNEL, u.MASKED_ID, u.FACTS, n.MESSAGE_ACTIONS AS ACTIONS,
+  n.CHANNEL, u.MASKED_ID, u.FACTS, n.MESSAGE_ACTIONS AS ACTIONS, u.NOTE,
   'You write short, warm and specific messages for ' || s.SENDER || ', part of Teal Enterprises in Singapore. '
   || 'Write one ' || n.CHANNEL || ' message to ' || u.DISPLAY_NAME || ' (' || u.ROLE_LABEL || '). '
   || 'Situation: ' || s.TRIGGER_TEXT || ' Likely effect: ' || s.EFFECT_TEXT || ' '
@@ -681,7 +694,7 @@ BEGIN
   DELETE FROM TEAL_OPS.CORE.RUN_MESSAGES WHERE RUN_ID = :RUN_ID;
   INSERT INTO TEAL_OPS.CORE.RUN_MESSAGES
     SELECT RUN_ID, LEVEL, SORT, ENTITY_ID, DISPLAY_NAME, FIRST_NAME, ROLE_LABEL, CHANNEL, MASKED_ID, FACTS, ACTIONS,
-           R:subject::STRING, R:body::STRING, 'claude-haiku-4-5', :ms, CURRENT_TIMESTAMP()
+           R:subject::STRING, R:body::STRING, 'claude-haiku-4-5', :ms, CURRENT_TIMESTAMP(), NOTE
     FROM _DRAFTS;
   reached := (SELECT SUM(UNITS) FROM TEAL_OPS.CORE.RUN_ACTIONS WHERE RUN_ID = :RUN_ID AND LEVEL <> 'X');
   res := (SELECT OBJECT_CONSTRUCT('drafted', COUNT(*), 'model', 'claude-haiku-4-5', 'seconds', ROUND(:ms / 1000.0, 1),
